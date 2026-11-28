@@ -109,7 +109,8 @@ export function badgeFor(kg: number) {
 }
 
 /**
- * The Recycle Connect program coordinator's inbox: Help's "Email us" button and the sender of
- * sign-in codes. TODO: confirm the final address once the Gmail account is created.
+ * The Recycle Connect program coordinator's inbox, for Help's "Email us" button.
+ * TODO: set once the coordinator address is created; until then Help shows no button, so
+ * nobody's question goes to a mailbox that doesn't exist or belongs to someone else.
  */
-export const SUPPORT_EMAIL = 'RCprogramcoordinator@gmail.com';
+export const SUPPORT_EMAIL: string | null = null;

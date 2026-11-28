@@ -37,7 +37,13 @@ export default function Help() {
             {t('help.stillNeed')}
           </Text>
           <Text style={{ color: colors.onPrimaryContainer }}>{t('help.stillNeedBody')}</Text>
-          <Button variant="secondary" icon="mail" label={t('help.email')} onPress={() => Linking.openURL(`mailto:${SUPPORT_EMAIL}`)} />
+          {SUPPORT_EMAIL ? (
+            <Button variant="secondary" icon="mail" label={t('help.email')} onPress={() => Linking.openURL(`mailto:${SUPPORT_EMAIL}`)} />
+          ) : (
+            <Text variant="bodySmall" style={{ color: colors.onPrimaryContainer }}>
+              {t('help.emailSoon')}
+            </Text>
+          )}
         </Card>
       </Screen>
     </View>

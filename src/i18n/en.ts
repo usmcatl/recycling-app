@@ -333,6 +333,7 @@ const en = {
     saved: 'Preferences saved',
   },
   help: {
+    emailSoon: 'The coordinator’s email address will be added here soon. While we test, send questions to whoever invited you.',
     a7: 'Every kilogram you recycle counts toward your level: Seedling from your first pickup, Sprout at 25 kg, Nature Guardian at 100 kg and Gold Leaf Champion at 250 kg. Your dashboard and the Impact screen show how many kilograms you need for the next one. Rewards for each level are coming soon.',
     q7: 'What are the levels?',
     title: 'Help & support',

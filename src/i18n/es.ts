@@ -335,6 +335,7 @@ const es: Dictionary = {
     saved: 'Preferencias guardadas',
   },
   help: {
+    emailSoon: 'Pronto pondremos aquí el correo de la coordinación. Mientras probamos, manda tus preguntas a quien te invitó.',
     a7: 'Cada kilo que reciclas cuenta para tu nivel: Semilla desde tu primera recolección, Brote a los 25 kg, Guardián de la Naturaleza a los 100 kg y Campeón Hoja de Oro a los 250 kg. Tu panel y la pantalla de Impacto muestran cuántos kilos te faltan para el siguiente. Pronto habrá recompensas para cada nivel.',
     q7: '¿Cuáles son los niveles?',
     title: 'Ayuda y soporte',
