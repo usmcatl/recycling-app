@@ -6,6 +6,7 @@ import { homeHref } from '@/components/nav';
 import { Button, Card, ErrorText, Field, Header, Icon, Row, Screen, Segmented, Text } from '@/components/ui';
 import { currentLocale } from '@/i18n';
 import { api } from '@/lib/api';
+import { friendlyError } from '@/lib/errors';
 import { COMMUNITIES, DEFAULT_BAG_LIMIT } from '@/lib/constants';
 import { weekdayName } from '@/lib/format';
 import { addressFor, locateMe, LocationDeniedError } from '@/lib/locate';
@@ -81,7 +82,12 @@ export default function ProfileSetup() {
     setError(null);
     if (!fullName.trim()) return setError(t('profile.required'));
     if (email.trim() && !/^\S+@\S+\.\S+$/.test(email.trim())) return setError(t('signIn.invalidEmail'));
-    if (role === 'donor' && !address.trim()) return setError(t('profile.addressRequired'));
+    // a pinned location is enough on its own; a typed street just helps the driver find the gate
+    if (role === 'donor' && !address.trim() && !coords) return setError(t('profile.addressRequired'));
+    // donors need to recognize the car that stops at their door
+    if (role === 'driver' && (!make.trim() || !model.trim() || !color.trim() || !plate.trim())) {
+      return setError(t('profile.vehicleRequired'));
+    }
     if (!agreed) return setError(t('profile.conductRequired'));
     try {
       const saved = await saveProfile({
@@ -107,7 +113,7 @@ export default function ProfileSetup() {
       if (editing && !roleChanged && router.canGoBack()) router.back();
       else router.replace(homeHref(saved.role));
     } catch (e) {
-      setError((e as Error).message);
+      setError(friendlyError(e, t).message);
     }
   }
 
@@ -221,7 +227,7 @@ export default function ProfileSetup() {
         {role === 'driver' ? (
           <Card tone="low">
             <Row gap={space.sm}>
-              <Icon name="local-shipping" />
+              <Icon name="directions-car" />
               <Text variant="title">{t('profile.vehicle')}</Text>
             </Row>
             <Row>
@@ -292,7 +298,7 @@ export default function ProfileSetup() {
         <ErrorText message={error} />
         <Button label={t('profile.saveProfile')} icon="check-circle" onPress={save} />
         <Text variant="bodySmall" style={{ textAlign: 'center' }}>
-          {t('profile.privacy')}
+          {role === 'driver' ? t('profile.privacyDriver') : t('profile.privacy')}
         </Text>
       </Screen>
     </KeyboardAvoidingView>

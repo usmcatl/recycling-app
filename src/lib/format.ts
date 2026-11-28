@@ -14,6 +14,19 @@ export function formatDate(isoDate: string, opts: Intl.DateTimeFormatOptions = {
   });
 }
 
+/** Lake Chapala is on Mexico City time, UTC−6 all year (Mexico dropped daylight saving in 2022). */
+const LAKESIDE_UTC_OFFSET_MIN = -6 * 60;
+
+/**
+ * The current Lakeside wall-clock time, as a Date whose local fields (hours, weekday…) read as
+ * Lakeside time whatever time zone the phone or computer is set to. Route days and the 8 PM
+ * cutoff are always worked out with this, so a visitor's device clock can't move them.
+ */
+export function lakesideNow(at = Date.now()) {
+  const deviceOffsetMin = -new Date(at).getTimezoneOffset();
+  return new Date(at + (LAKESIDE_UTC_OFFSET_MIN - deviceOffsetMin) * 60_000);
+}
+
 export function toIsoDate(d: Date) {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -29,18 +42,18 @@ export function weekdayName(weekday: number) {
 
 /** "Mon, 8:00 PM" / "lun, 20:00" */
 export function formatDateTime(d: Date) {
-  return d.toLocaleString(intlLocale(), { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+  return d.toLocaleString(intlLocale(), { weekday: 'short', hour: 'numeric', minute: '2-digit', hour12: true });
 }
 
 export function formatTime(d: Date) {
-  return d.toLocaleTimeString(intlLocale(), { hour: 'numeric', minute: '2-digit' });
+  return d.toLocaleTimeString(intlLocale(), { hour: 'numeric', minute: '2-digit', hour12: true });
 }
 
 /** How many whole days from today until an ISO date (0 = today). */
 export function daysUntil(isoDate: string) {
   const [y, m, d] = isoDate.slice(0, 10).split('-').map(Number);
   const target = new Date(y, m - 1, d).getTime();
-  const now = new Date();
+  const now = lakesideNow();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   return Math.round((target - today) / 86_400_000);
 }
@@ -48,6 +61,11 @@ export function daysUntil(isoDate: string) {
 /** "JAL-492-C (Jalisco)" */
 export function formatPlate(v: { vehicle_plate: string | null; vehicle_plate_state: string | null }) {
   return [v.vehicle_plate, v.vehicle_plate_state ? `(${v.vehicle_plate_state})` : null].filter(Boolean).join(' ');
+}
+
+/** Stand-in address for a donor who pinned their location but didn't type a street. */
+export function pinnedAddress(lat: number | null, lng: number | null) {
+  return lat != null && lng != null ? `📍 ${lat.toFixed(5)}, ${lng.toFixed(5)}` : '';
 }
 
 export function formatKg(kg: number) {

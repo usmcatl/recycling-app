@@ -20,7 +20,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { api } from '@/lib/api';
 import { goHome } from './nav';
-import { useSession } from '@/providers/session';
 import { ambientShadow, colors, fonts, gradient, radius, space } from '@/theme';
 
 export type IconName = ComponentProps<typeof MaterialIcons>['name'];
@@ -92,7 +91,6 @@ export function Screen({
 export function Header({ title, right, onBack }: { title: string; right?: ReactNode; onBack?: () => void }) {
   const insets = useSafeAreaInsets();
   const { t } = useTranslation();
-  const { profile } = useSession();
   return (
     <View style={[styles.header, { paddingTop: insets.top + space.sm }]}>
       <Pressable
@@ -112,7 +110,7 @@ export function Header({ title, right, onBack }: { title: string; right?: ReactN
         accessibilityRole="button"
         accessibilityLabel={t('common.home')}
         hitSlop={12}
-        onPress={() => goHome(profile?.role)}
+        onPress={goHome}
         style={styles.headerHome}
       >
         <Icon name="home" />

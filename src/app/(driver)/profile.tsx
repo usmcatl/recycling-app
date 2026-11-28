@@ -13,7 +13,7 @@ export default function DriverProfile() {
   const vehicle = [profile?.vehicle_color, profile?.vehicle_make, profile?.vehicle_model].filter(Boolean).join(' ');
 
   return (
-    <AccountScreen title={t('driver.profileTitle')} icon="local-shipping">
+    <AccountScreen title={t('driver.profileTitle')} icon="directions-car">
       <Card tone="primary">
         <Row style={{ flexWrap: 'wrap' }}>
           <Stat light value={String(delivered.length)} label={t('driver.totalPickups')} />

@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Api } from './api';
 import { DEFAULT_BAG_LIMIT, KG_PER_BAG, LAKESIDE_CENTER, NO_SHOW_WAIT_MINUTES } from './constants';
 import { isPastCutoff, routeWeekday, todayIso, upcomingRouteDays } from './schedule';
+import { lakesideNow } from './format';
 import type {
   Contact,
   LatLng,
@@ -19,7 +20,7 @@ import type {
  * Any email signs in and any 6-digit code is accepted.
  */
 
-const STORAGE_KEY = 'recycle-connect-demo-v3';
+const STORAGE_KEY = 'recycle-connect-demo-v4';
 
 type StoredRoute = Omit<Route, 'stop_count' | 'estimated_kg' | 'driver'>;
 
@@ -49,6 +50,7 @@ const baseProfile: Omit<Profile, 'id' | 'role' | 'full_name'> = {
   vehicle_plate: null,
   vehicle_plate_state: null,
   max_bags: null,
+  is_coordinator: false,
   conduct_accepted_at: null,
   notify_push: true,
   notify_whatsapp: true,
@@ -56,7 +58,7 @@ const baseProfile: Omit<Profile, 'id' | 'role' | 'full_name'> = {
   notify_updates: true,
   notify_status: true,
   notify_impact: true,
-  notify_tips: false,
+  notify_tips: true,
 };
 
 const uuid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
@@ -164,7 +166,7 @@ function seed(): State {
     ['demo-sarah', -7, 44], ['demo-david', -5, 33], ['demo-lupita', -4, 29], ['demo-aisha', -6, 18],
   ];
   for (const [donorId, offset, kg] of past) {
-    const d = new Date();
+    const d = lakesideNow();
     d.setDate(d.getDate() + offset);
     const date = todayIso(d);
     const community = s.profiles[donorId].community!;
@@ -197,12 +199,12 @@ function seed(): State {
   // Upcoming route days with stops waiting for drivers.
   const upcoming: [string, number, PickupRequest['materials'], Partial<PickupRequest>?][] = [
     ['demo-marcus', 3, ['paper', 'glass'], { instructions: 'Portón verde, junto al buzón.' }],
-    ['demo-rosa', 4, ['plastic', 'metal'], { pickup_mode: 'in_person' }],
+    ['demo-rosa', 3, ['plastic', 'metal'], { pickup_mode: 'in_person' }],
     ['demo-sarah', 2, ['ewaste'], { instructions: 'Old laptop and two phone chargers.' }],
-    ['demo-elena', 5, ['paper', 'plastic', 'glass']],
+    ['demo-elena', 3, ['paper', 'plastic', 'glass']],
     ['demo-aisha', 2, ['glass']],
     ['demo-tom', 3, ['metal', 'plastic'], { pickup_mode: 'in_person' }],
-    ['demo-david', 6, ['plastic', 'metal']],
+    ['demo-david', 2, ['plastic', 'metal']],
     ['demo-lupita', 2, ['ewaste']],
   ];
   const days = upcomingRouteDays(8);
@@ -370,7 +372,15 @@ export const demoApi: Api = {
 
   async saveProfile(input) {
     const { s, id } = await me();
-    s.profiles[id] = { ...baseProfile, ...s.profiles[id], ...input, id };
+    // in the demo everyone who signs in is a coordinator, so testers can see those screens too
+    s.profiles[id] = {
+      ...baseProfile,
+      created_at: now(),
+      ...s.profiles[id],
+      ...input,
+      id,
+      is_coordinator: true,
+    };
     await save();
     return s.profiles[id];
   },
@@ -413,6 +423,14 @@ export const demoApi: Api = {
     return bagLimitFor(await load(), community, routeDate);
   },
 
+  async closedRouteDates(community) {
+    const s = await load();
+    const today = todayIso();
+    return s.routes
+      .filter((r) => r.community === community && r.route_date >= today && (r.status === 'in_progress' || r.status === 'completed'))
+      .map((r) => r.route_date);
+  },
+
   async listMyRequests() {
     const { s, id } = await me();
     return s.requests
@@ -453,7 +471,7 @@ export const demoApi: Api = {
   async routeBoard(days) {
     const s = await load();
     const from = todayIso();
-    const end = new Date();
+    const end = lakesideNow();
     end.setDate(end.getDate() + days);
     const to = todayIso(end);
     return s.routes.filter((r) => r.route_date >= from && r.route_date <= to).map((r) => withCounts(s, r));
@@ -679,6 +697,32 @@ export const demoApi: Api = {
       donors: all.filter((p) => p.role === 'donor').length,
       drivers: all.filter((p) => p.role === 'driver').length,
     };
+  },
+
+  async adminPickups() {
+    const s = await load();
+    return [...s.requests].sort((a, b) => b.created_at.localeCompare(a.created_at)).map((r) => hydrate(s, r));
+  },
+
+  async adminPeople() {
+    const s = await load();
+    return Object.values(s.profiles).sort((a, b) => a.full_name.localeCompare(b.full_name));
+  },
+
+  async adminFeedback() {
+    const s = await load();
+    return [...s.ratings]
+      .sort((a, b) => b.created_at.localeCompare(a.created_at))
+      .map((x) => {
+        const req = s.requests.find((r) => r.id === x.request_id);
+        return {
+          ...x,
+          case_code: req?.case_code ?? '',
+          rater_name: s.profiles[x.rater_id]?.full_name ?? '',
+          ratee_name: s.profiles[x.ratee_id]?.full_name ?? '',
+          ratee_role: req?.driver_id === x.ratee_id ? 'driver' : 'donor',
+        };
+      });
   },
 
   async demoCompletePickup(requestId) {

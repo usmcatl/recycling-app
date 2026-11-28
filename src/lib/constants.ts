@@ -18,18 +18,18 @@ export const RECYCLING_CENTER = {
   location: { lat: 20.2996, lng: -103.261 } as LatLng,
 };
 
-/** Communities along the north shore of Lake Chapala. */
+/** Communities along the north shore of Lake Chapala, in alphabetical order. */
 export const COMMUNITIES = [
   'Ajijic',
   'Chapala',
-  'San Antonio Tlayacapan',
-  'Riberas del Pilar',
-  'San Juan Cosalá',
-  'Jocotepec',
-  'Vista del Lago',
-  'La Floresta',
   'Chula Vista',
   'El Chante',
+  'Jocotepec',
+  'La Floresta',
+  'Riberas del Pilar',
+  'San Antonio Tlayacapan',
+  'San Juan Cosalá',
+  'Vista del Lago',
 ] as const;
 
 /** Rough weight used to estimate a request before the driver weighs it. */
@@ -90,12 +90,12 @@ export const FEEDBACK_QUESTIONS = {
 
 export const ACTIVE_STATUSES: RequestStatus[] = ['open', 'claimed', 'en_route', 'picked_up'];
 
-/** Impact badges by total kg diverted. */
+/** Impact levels by total kg diverted. Each level has one leaf color, used everywhere it appears. */
 export const BADGES = [
-  { id: 'seedling', minKg: 0 },
-  { id: 'sprout', minKg: 25 },
-  { id: 'guardian', minKg: 100 },
-  { id: 'goldLeaf', minKg: 250 },
+  { id: 'seedling', minKg: 0, color: '#6e8f1f' },
+  { id: 'sprout', minKg: 25, color: '#3f8f4f' },
+  { id: 'guardian', minKg: 100, color: '#00695c' },
+  { id: 'goldLeaf', minKg: 250, color: '#b8901f' },
 ] as const;
 
 export type BadgeId = (typeof BADGES)[number]['id'];
@@ -108,5 +108,8 @@ export function badgeFor(kg: number) {
   return { current, next, progress, remainingKg: next ? next.minKg - kg : 0 };
 }
 
-/** TODO: replace with the recycling center's real support inbox. */
-export const SUPPORT_EMAIL = 'support@example.com';
+/**
+ * The Recycle Connect program coordinator's inbox: Help's "Email us" button and the sender of
+ * sign-in codes. TODO: confirm the final address once the Gmail account is created.
+ */
+export const SUPPORT_EMAIL = 'RCprogramcoordinator@gmail.com';

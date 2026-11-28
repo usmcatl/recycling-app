@@ -42,7 +42,7 @@ export default function Activity() {
             <Stat value={`${formatKg(kg)}`} label={t('activity.kgDiverted')} />
           </Card>
           <Card style={{ flex: 1, padding: space.md }}>
-            <IconTile name="local-shipping" size={40} bg={colors.tertiaryFixed} color={colors.tertiary} />
+            <IconTile name="directions-car" size={40} bg={colors.tertiaryFixed} color={colors.tertiary} />
             <Stat value={String(done.length)} label={t('activity.completed')} />
           </Card>
         </Row>

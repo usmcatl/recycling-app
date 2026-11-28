@@ -8,6 +8,7 @@ import { StatusChip, useDateLabel, useMaterialsLabel } from '@/components/reques
 import { StopPhoto } from '@/components/StopPhoto';
 import { Avatar, Button, ButtonRow, Card, ErrorText, Field, Header, IconTile, Loading, Row, Screen, Text } from '@/components/ui';
 import { api } from '@/lib/api';
+import { friendlyError } from '@/lib/errors';
 import { NO_SHOW_WAIT_MINUTES } from '@/lib/constants';
 import { callNumber, formatKg, formatTime, openDirections, openWhatsApp } from '@/lib/format';
 import { useData } from '@/lib/use-data';
@@ -73,7 +74,7 @@ export default function StopDetail() {
       await fn();
       await reload();
     } catch (e) {
-      setError((e as Error).message);
+      setError(friendlyError(e, t).message);
     }
   }
 
@@ -94,6 +95,13 @@ export default function StopDetail() {
     }
     const shot = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.5 });
     if (!shot.canceled && shot.assets[0]) setPhoto(shot.assets[0].uri);
+  }
+
+  /** For a computer with no camera, or a photo taken earlier: pick one from files or the gallery. */
+  async function choosePhoto() {
+    setError(null);
+    const pick = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.5 });
+    if (!pick.canceled && pick.assets[0]) setPhoto(pick.assets[0].uri);
   }
 
   async function uploadIfAny() {
@@ -231,12 +239,15 @@ export default function StopDetail() {
                 ) : (
                   <Text variant="bodySmall">{t('stop.photoNeeded')}</Text>
                 )}
-                <Button
-                  variant="secondary"
-                  icon="photo-camera"
-                  label={photo || r.photo_url ? t('stop.retakePhoto') : t('stop.takePhoto')}
-                  onPress={takePhoto}
-                />
+                <ButtonRow>
+                  <Button
+                    variant="secondary"
+                    icon="photo-camera"
+                    label={photo || r.photo_url ? t('stop.retakePhoto') : t('stop.takePhoto')}
+                    onPress={takePhoto}
+                  />
+                  <Button variant="tertiary" icon="photo-library" label={t('stop.choosePhoto')} onPress={choosePhoto} />
+                </ButtonRow>
               </View>
             ) : null}
             <Field label={t('stop.weight')} value={kg} onChangeText={setKg} keyboardType="decimal-pad" />

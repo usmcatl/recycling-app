@@ -3,7 +3,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { AppState } from 'react-native';
 import type { Api } from './api';
 import { KG_PER_BAG } from './constants';
-import { toIsoDate } from './format';
+import { lakesideNow, toIsoDate } from './format';
 import type { PickupRequest, Profile, Rating, Reputation, Route } from './types';
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
@@ -66,10 +66,18 @@ async function board(from: string, to: string) {
   return rows.map(toRoute);
 }
 
+let channelSeq = 0;
+/**
+ * A channel name no other subscription uses. Several screens watch the same table at once
+ * (the driver's dashboard, the route list, a route's page), and supabase-js hands back the
+ * same channel for a repeated name, which then refuses new listeners once subscribed.
+ */
+const uniqueChannel = (name: string) => `${name}#${++channelSeq}`;
+
 /** Subscribe to any change on a table; returns an unsubscribe function. */
 function watch(name: string, table: string, cb: () => void, filter?: string) {
   const channel = db()
-    .channel(name)
+    .channel(uniqueChannel(name))
     .on('postgres_changes', { event: '*', schema: 'public', table, ...(filter ? { filter } : {}) }, () => cb())
     .subscribe();
   return () => {
@@ -143,6 +151,18 @@ export const supabaseApi: Api = {
     return Number(unwrap(await db().rpc('bag_limit', { p_community: community, p_date: routeDate })));
   },
 
+  async closedRouteDates(community) {
+    const rows = unwrap(
+      await db()
+        .from('routes')
+        .select('route_date')
+        .eq('community', community)
+        .gte('route_date', toIsoDate(lakesideNow()))
+        .in('status', ['in_progress', 'completed']),
+    ) as { route_date: string }[];
+    return rows.map((r) => r.route_date);
+  },
+
   async listMyRequests() {
     const id = await uid();
     return unwrap(
@@ -171,8 +191,8 @@ export const supabaseApi: Api = {
   },
 
   async routeBoard(days) {
-    const from = new Date();
-    const to = new Date();
+    const from = lakesideNow();
+    const to = lakesideNow();
     to.setDate(to.getDate() + days);
     return board(toIsoDate(from), toIsoDate(to));
   },
@@ -268,7 +288,7 @@ export const supabaseApi: Api = {
 
   subscribeDriverLocation(driverId, cb) {
     const channel = db()
-      .channel(`location:${driverId}`)
+      .channel(uniqueChannel(`location:${driverId}`))
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'driver_locations', filter: `driver_id=eq.${driverId}` },
@@ -319,6 +339,36 @@ export const supabaseApi: Api = {
       kg: Number(r.kg),
       pickups: Number(r.pickups),
       rank: Number(r.rank),
+    }));
+  },
+
+  async adminPickups() {
+    return unwrap(
+      await db().from('pickup_requests').select(REQUEST_SELECT).order('created_at', { ascending: false }),
+    ) as PickupRequest[];
+  },
+
+  async adminPeople() {
+    return unwrap(await db().from('profiles').select('*').order('full_name')) as Profile[];
+  },
+
+  async adminFeedback() {
+    const rows = unwrap(
+      await db()
+        .from('ratings')
+        .select('*, request:pickup_requests(case_code, driver_id), rater:profiles!rater_id(full_name), ratee:profiles!ratee_id(full_name)')
+        .order('created_at', { ascending: false }),
+    ) as (Rating & {
+      request: { case_code: string; driver_id: string | null } | null;
+      rater: { full_name: string } | null;
+      ratee: { full_name: string } | null;
+    })[];
+    return rows.map(({ request, rater, ratee, ...x }) => ({
+      ...x,
+      case_code: request?.case_code ?? '',
+      rater_name: rater?.full_name ?? '',
+      ratee_name: ratee?.full_name ?? '',
+      ratee_role: request?.driver_id === x.ratee_id ? ('driver' as const) : ('donor' as const),
     }));
   },
 

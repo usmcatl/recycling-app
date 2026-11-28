@@ -19,7 +19,7 @@ export default function Notifications() {
     notify_updates: profile?.notify_updates ?? true,
     notify_status: profile?.notify_status ?? true,
     notify_impact: profile?.notify_impact ?? true,
-    notify_tips: profile?.notify_tips ?? false,
+    notify_tips: profile?.notify_tips ?? true,
   });
   if (!profile) return null;
 
@@ -43,6 +43,12 @@ export default function Notifications() {
       <Screen>
         <Text variant="display">{t('notifications.headline')}</Text>
         <Text>{t('notifications.body')}</Text>
+        <Card tone="high" style={{ flexDirection: 'row' }}>
+          <Icon name="info-outline" />
+          <Text variant="bodySmall" style={{ flex: 1 }}>
+            {t('notifications.notYet')}
+          </Text>
+        </Card>
 
         <Text variant="eyebrow">{t('notifications.methods')}</Text>
         <Card tone="low">
@@ -50,9 +56,11 @@ export default function Notifications() {
             <View key={k} style={{ gap: space.xs }}>
               <Row>
                 <Icon name={icon} />
-                <Text variant="label" style={{ flex: 1 }}>
-                  {label}
-                </Text>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text variant="label">{label}</Text>
+                  {k === 'notify_push' ? <Text variant="bodySmall">{t('notifications.pushDesc')}</Text> : null}
+                  {k === 'notify_whatsapp' ? <Text variant="bodySmall">{t('notifications.whatsappDesc')}</Text> : null}
+                </View>
                 <Switch
                   value={prefs[k]}
                   onValueChange={toggle(k)}

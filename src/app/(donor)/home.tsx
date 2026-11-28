@@ -28,7 +28,7 @@ export default function DonorHome() {
 
   return (
     <View style={{ flex: 1 }}>
-      <BrandBar />
+      <BrandBar title={t('dashboard.donor')} icon="inventory-2" />
       <DemoBanner />
       <Screen>
         <View style={{ gap: space.sm }}>

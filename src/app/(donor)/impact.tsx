@@ -1,15 +1,15 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, View } from 'react-native';
+import { Text as RNText, StyleSheet, View } from 'react-native';
 import { BrandBar } from '@/components/BrandBar';
 import { Avatar, Card, Icon, ProgressBar, Row, Screen, Segmented, Stat, Text } from '@/components/ui';
 import { api } from '@/lib/api';
-import { badgeFor } from '@/lib/constants';
+import { BADGES, badgeFor } from '@/lib/constants';
 import { formatKg } from '@/lib/format';
 import type { LeaderboardRow } from '@/lib/types';
 import { useData } from '@/lib/use-data';
 import { useSession } from '@/providers/session';
-import { colors, radius, space } from '@/theme';
+import { colors, fonts, radius, space } from '@/theme';
 
 const medal = ['#e8b931', '#a8b0b5', '#c8814a'];
 
@@ -57,6 +57,24 @@ export default function Impact() {
           </Text>
         </Card>
 
+        {/* every level, its starting weight, and where this donor is */}
+        <Card tone="low" style={{ gap: space.sm }}>
+          <Text variant="eyebrow">{t('impact.levelsTitle')}</Text>
+          {BADGES.map((b) => (
+            <Row key={b.id} style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
+              <Row gap={6}>
+                <Icon name="eco" size={18} color={b.color} />
+                <Text variant="label" style={{ color: b.color }}>
+                  {t(`badges.${b.id}`)}
+                </Text>
+                {b.id === badge.current.id ? <Text variant="bodySmall">{t('impact.youAreHere')}</Text> : null}
+              </Row>
+              <Text variant="bodySmall">{b.minKg === 0 ? t('impact.levelStart') : t('impact.levelFrom', { kg: b.minKg })}</Text>
+            </Row>
+          ))}
+          <Text variant="bodySmall">{t('impact.levelsNote')}</Text>
+        </Card>
+
         <Row style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
           <Text variant="headline">{t('impact.topContributors')}</Text>
           <Segmented
@@ -91,7 +109,7 @@ export default function Impact() {
                   <Text variant="label" style={r.user_id === userId && { color: colors.primary }}>
                     {r.display_name}
                   </Text>
-                  <Text variant="bodySmall">{t(`badges.${badgeFor(r.kg).current.id}`)}</Text>
+                  <LevelTag kg={r.kg} />
                 </View>
                 <Text variant="label" style={{ color: colors.primary }}>
                   {formatKg(r.kg)} kg
@@ -106,13 +124,13 @@ export default function Impact() {
 }
 
 function Podium({ row, color, me }: { row: LeaderboardRow; color: string; me: boolean }) {
-  const { t } = useTranslation();
   return (
     <Card style={{ alignItems: 'center', gap: space.sm }}>
       <View>
         <Avatar name={row.display_name} size={72} />
+        {/* place medal: a number, so it isn't mistaken for a level */}
         <View style={[styles.medal, { backgroundColor: color }]}>
-          <Icon name="eco" size={14} color="#fff" />
+          <RNText style={styles.medalText}>{row.rank}</RNText>
         </View>
       </View>
       <Text variant="title" style={me && { color: colors.primary }}>
@@ -121,8 +139,22 @@ function Podium({ row, color, me }: { row: LeaderboardRow; color: string; me: bo
       <Text variant="label" style={{ color: colors.primary, fontSize: 16 }}>
         {formatKg(row.kg)} kg
       </Text>
-      <Text variant="eyebrow">{t(`badges.${badgeFor(row.kg).current.id}`)}</Text>
+      <LevelTag kg={row.kg} />
     </Card>
+  );
+}
+
+/** The person's level: a leaf in that level's own color, and its name. */
+export function LevelTag({ kg }: { kg: number }) {
+  const { t } = useTranslation();
+  const level = badgeFor(kg).current;
+  return (
+    <Row gap={4}>
+      <Icon name="eco" size={14} color={level.color} />
+      <Text variant="bodySmall" style={{ color: level.color, fontFamily: fonts.bodySemi }}>
+        {t(`badges.${level.id}`)}
+      </Text>
+    </Row>
   );
 }
 
@@ -139,4 +171,5 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: '#fff',
   },
+  medalText: { color: '#fff', fontFamily: fonts.bodySemi, fontSize: 12 },
 });

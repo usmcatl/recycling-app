@@ -10,10 +10,10 @@ export default function DonorTabs() {
       <Tabs
         screenOptions={{ headerShown: false }}
         tabBar={(props) => (
-          <TabBar {...props} icons={{ home: 'home', activity: 'history', impact: 'leaderboard', account: 'person' }} />
+          <TabBar {...props} icons={{ home: 'inventory-2', activity: 'history', impact: 'leaderboard', account: 'person' }} />
         )}
       >
-        <Tabs.Screen name="home" options={{ title: t('tabs.home') }} />
+        <Tabs.Screen name="home" options={{ title: t('roleSwitch.donor') }} />
         <Tabs.Screen name="activity" options={{ title: t('tabs.activity') }} />
         <Tabs.Screen name="impact" options={{ title: t('tabs.impact') }} />
         <Tabs.Screen name="account" options={{ title: t('tabs.account') }} />
