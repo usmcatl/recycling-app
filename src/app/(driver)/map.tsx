@@ -1,12 +1,11 @@
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { Image, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { StyleSheet, View } from 'react-native';
 import { Map, type MapPin } from '@/components/Map';
 import { useDateLabel, useMaterialsLabel } from '@/components/requests';
-import { RoleSwitch } from '@/components/RoleSwitch';
+import { BrandBar } from '@/components/BrandBar';
 import { UrgentRoutes } from '@/components/UrgentRoutes';
-import { Button, Card, DemoBanner, Row, Text } from '@/components/ui';
+import { Button, Card, DemoBanner, Text } from '@/components/ui';
 import { api } from '@/lib/api';
 import { RECYCLING_CENTER } from '@/lib/constants';
 import { distanceKm, formatDistance, orderStops } from '@/lib/format';
@@ -19,7 +18,6 @@ import { ambientShadow, colors, radius, space } from '@/theme';
 /** Driver home: map of today's route with the next stop, or the next route to drive. */
 export default function DriverHome() {
   const { t } = useTranslation();
-  const insets = useSafeAreaInsets();
   const { position, locationDenied } = useDriver();
   const { current, next, open } = useDriverRoutes();
   const materialsLabel = useMaterialsLabel();
@@ -50,17 +48,7 @@ export default function DriverHome() {
     <View style={{ flex: 1, backgroundColor: colors.surface }}>
       <Map pins={pins} focus={focus} me={position} onPinPress={(id) => id !== 'center' && router.push(`/case/${id}`)} />
 
-      <View style={[styles.top, { paddingTop: insets.top + space.sm }]}>
-        <Row style={{ justifyContent: 'space-between' }}>
-          <Image
-            source={require('../../../assets/images/logo-mark.png')}
-            style={styles.mark}
-            resizeMode="contain"
-            accessibilityLabel={t('common.appName')}
-          />
-          <RoleSwitch />
-        </Row>
-      </View>
+      <BrandBar title={t('dashboard.driver')} icon="directions-car" />
       <DemoBanner />
 
       <View style={styles.sheetWrap} pointerEvents="box-none">
@@ -117,12 +105,6 @@ function NextStopCard({ stop, distance, label }: { stop: PickupRequest; distance
 }
 
 const styles = StyleSheet.create({
-  top: {
-    paddingHorizontal: space.lg,
-    paddingBottom: space.md,
-    backgroundColor: 'rgba(248,250,248,0.9)',
-  },
-  mark: { width: 44, height: 36 },
   sheetWrap: { position: 'absolute', left: space.md, right: space.md, bottom: 100 },
   sheet: { borderRadius: radius.xl },
 });

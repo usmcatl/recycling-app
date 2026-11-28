@@ -58,6 +58,9 @@ export function AccountScreen({ title, icon, children }: { title: string; icon?:
         </Card>
 
         <Card tone="low" style={{ gap: 0, paddingVertical: space.sm }}>
+          {profile.is_coordinator ? (
+            <MenuItem icon="verified-user" label={t('admin.title')} onPress={() => router.push('/admin')} />
+          ) : null}
           <MenuItem icon="edit" label={t('account.editProfile')} onPress={() => router.push({ pathname: '/profile-setup', params: { edit: '1' } })} />
           <MenuItem icon="notifications" label={t('account.notifications')} onPress={() => router.push('/notifications')} />
           <MenuItem icon="help-outline" label={t('account.help')} onPress={() => router.push('/help')} />

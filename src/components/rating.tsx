@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { api } from '@/lib/api';
+import { friendlyError } from '@/lib/errors';
 import { FEEDBACK_QUESTIONS } from '@/lib/constants';
 import type { PickupRequest, Rating, Reputation, Role } from '@/lib/types';
 import { colors, fonts, radius, space } from '@/theme';
@@ -81,7 +82,7 @@ export function RatingCard({ request, rateeRole }: { request: PickupRequest; rat
   if (existing && !editing) {
     return (
       <Card tone="low">
-        <Row style={{ justifyContent: 'space-between' }}>
+        <Row style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
           <Text variant="eyebrow">{t('rating.yourFeedback')}</Text>
           <Pressable onPress={() => setEditing(true)} hitSlop={8}>
             <Text variant="label" style={{ color: colors.primary }}>
@@ -116,7 +117,7 @@ export function RatingCard({ request, rateeRole }: { request: PickupRequest; rat
       setEditing(false);
       setVersion((v) => v + 1);
     } catch (e) {
-      setError((e as Error).message);
+      setError(friendlyError(e, t).message);
     }
   }
 

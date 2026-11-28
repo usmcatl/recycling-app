@@ -1,0 +1,69 @@
+# Recycle Connect: what changed in each version
+
+Each version's Android app stays downloadable from
+[Releases](https://github.com/usmcatl/recycling-app/releases). Issue numbers like 1.2-03 refer
+to the review tracker for that version.
+
+## 1.3.0 — the real app
+
+Recycle Connect now runs on a real online database (Supabase): accounts, pickups, routes and
+feedback are saved and shared between everyone's phones. The earlier sample-data version is
+still available as the **demo** at https://usmcatl.github.io/recycling-app/demo/.
+
+**New**
+- Real accounts: sign in with a 6-digit code sent by email.
+- Coordinator view: every pickup by RC number, every donor and driver, and all feedback (1.2-23).
+  Coordinators can also start a route before its day, to test the driver steps.
+- Home always goes to the main screen with "I'm a donor" and "I'm a driver"; the two sides are
+  labeled Donor dashboard and Driver dashboard (1.2-01).
+- On a computer, the app shows at phone size, centered (1.2-06).
+
+**Fixed**
+- "Something else" text box no longer disappears when clicked, and isn't hidden by the Confirm
+  bar (1.2-03, 1.2-29).
+- A pinned location is enough; a typed address is optional. On the web the street now fills in
+  from the pin (1.2-04, 1.2-05).
+- Alerts say what to do next, in English and Spanish, with a "Choose another day" button
+  (1.2-02).
+- A route date is no longer offered once its route has started (1.2-27).
+- Reloading in the middle of a request sends you back to step 1 with a message (1.2-28).
+- The 8 PM sign-up cutoff and route days use Lake Chapala time, whatever the device clock says
+  (1.2-20).
+- Driver profile requires vehicle details and shows driver wording (1.2-30, 1.2-31).
+- Taking a route asks first and confirms after; starting a route asks first (1.2-32).
+- A driver's own route no longer shows the donor sign-up deadline (1.2-33).
+- Sample data respects the 3-bag limit (1.2-34).
+- Drivers can choose a photo from files as well as take one, so stops can be completed from a
+  computer (1.2-35).
+
+**Wording and design**
+- App name next to the logo on every dashboard screen; saved-app name is "Recycle Connect"
+  (1.2-07, 1.2-08).
+- Car icon instead of a truck for drivers (1.2-09).
+- Communities in alphabetical order (1.2-10).
+- Leaderboard: numbered medals for 1st–3rd place, and one leaf color per level (1.2-11).
+- Tagline: "Keeping the Lake Chapala community clean, one bag at a time." (1.2-12)
+- Every time shows AM or PM (1.2-13).
+- Levels are listed on the Impact screen and in Help (1.2-14).
+- Push and WhatsApp notifications are explained; Tips & challenges is on by default (1.2-15,
+  1.2-26).
+- Help says "Contact the Recycle Connect program coordinator" (1.2-16).
+- The redundant "By requesting, you agree…" line is gone (1.2-17).
+
+## 1.2.1
+- All text fits its button or box on small phones, in English and Spanish.
+- "Use my current location" is faster.
+
+## 1.2.0 — first test review
+- Home button on every inner screen; Donor / Driver switch.
+- Email and plate-state fields; new tagline; Code of Conduct reordered.
+- Mixed recyclables and Books; Mezcala and Santa Cruz de la Soledad removed.
+- Missed-cutoff message; "Needs a driver tonight" alert; no daily route limit.
+- No Online/Offline switch: location is shared only while a route is in progress.
+- Private yes/no feedback instead of star ratings; per-driver bag limit.
+
+## 1.1.0
+- Route days per community, doorstep pickup with photo, reliability record, ratings.
+
+## 1.0.0
+- First version: donor requests, driver pickups, map, leaderboard, Spanish and English.

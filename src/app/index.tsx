@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Card, DemoBanner, IconTile, Row, Stat, Text } from '@/components/ui';
+import { hasRoleDetails, useOpenDashboard } from '@/components/useOpenDashboard';
 import { setLanguage } from '@/i18n';
 import { api } from '@/lib/api';
 import { formatKg } from '@/lib/format';
@@ -12,20 +13,34 @@ import type { CommunityStats, Role } from '@/lib/types';
 import { useSession } from '@/providers/session';
 import { colors, fonts, radius, space } from '@/theme';
 
+/**
+ * The main screen. Signed out, it invites people to sign up as a donor or a driver. Signed in,
+ * it is Home: the place every Home button returns to, to open the donor or driver dashboard.
+ */
 export default function Welcome() {
   const { userId, profile } = useSession();
   const { t, i18n } = useTranslation();
   const insets = useSafeAreaInsets();
   const [stats, setStats] = useState<CommunityStats | null>(null);
+  const { open, busy } = useOpenDashboard();
 
   useEffect(() => {
     api.communityStats().then(setStats).catch(() => setStats(null));
   }, []);
 
   if (userId && !profile) return <Redirect href="/profile-setup" />;
-  if (profile) return <Redirect href={profile.role === 'driver' ? '/map' : '/home'} />;
 
-  const start = (role: Role) => router.push({ pathname: '/sign-in', params: { role } });
+  const start = (role: Role) => (profile ? open(role) : router.push({ pathname: '/sign-in', params: { role } }));
+  const donorCta = !profile
+    ? t('welcome.donorCta')
+    : hasRoleDetails(profile, 'donor')
+      ? t('welcome.openDonor')
+      : t('welcome.setUpDonor');
+  const driverCta = !profile
+    ? t('welcome.driverCta')
+    : hasRoleDetails(profile, 'driver')
+      ? t('welcome.openDriver')
+      : t('welcome.setUpDriver');
   const other = i18n.language === 'en' ? 'es' : 'en';
 
   return (
@@ -52,30 +67,50 @@ export default function Welcome() {
           </Text>
         </View>
 
-        <Text variant="display" style={{ textAlign: 'center' }}>
-          {t('welcome.headline')}
-          <Text variant="display" style={{ color: colors.primary }}>
-            {t('welcome.headlineAccent')}
+        {profile ? (
+          <View style={{ gap: space.sm }}>
+            <Text variant="eyebrow" style={{ textAlign: 'center' }}>
+              {t('donorHome.greeting', { name: profile.full_name.split(' ')[0] })}
+            </Text>
+            <Text variant="display" style={{ textAlign: 'center' }}>
+              {t('welcome.chooseHeadline')}
+            </Text>
+          </View>
+        ) : (
+          <Text variant="display" style={{ textAlign: 'center' }}>
+            {t('welcome.headline')}
+            <Text variant="display" style={{ color: colors.primary }}>
+              {t('welcome.headlineAccent')}
+            </Text>
           </Text>
-        </Text>
+        )}
 
         <LinearGradient colors={['#e3efd9', colors.secondaryContainer]} style={styles.roleCard}>
           <IconTile name="inventory-2" bg={colors.surfaceContainerLowest} />
           <Text variant="headline">{t('welcome.donorTitle')}</Text>
           <Text>{t('welcome.donorBody')}</Text>
-          <Button label={t('welcome.donorCta')} icon="arrow-forward" onPress={() => start('donor')} style={{ alignSelf: 'flex-start' }} />
+          <Button label={donorCta} icon="arrow-forward" loading={busy} onPress={() => start('donor')} />
         </LinearGradient>
 
         <LinearGradient colors={['#d3f1fc', colors.tertiaryFixed]} style={styles.roleCard}>
-          <IconTile name="local-shipping" bg={colors.surfaceContainerLowest} color={colors.tertiary} />
+          <IconTile name="directions-car" bg={colors.surfaceContainerLowest} color={colors.tertiary} />
           <Text variant="headline">{t('welcome.driverTitle')}</Text>
           <Text>{t('welcome.driverBody')}</Text>
           <Pressable onPress={() => start('driver')} style={styles.driverCta} accessibilityRole="button">
-            <Text style={{ color: colors.onPrimary, fontFamily: fonts.bodySemi, fontSize: 16 }}>
-              {t('welcome.driverCta')}
+            <Text style={{ color: colors.onPrimary, fontFamily: fonts.bodySemi, fontSize: 16, textAlign: 'center' }}>
+              {driverCta}
             </Text>
           </Pressable>
         </LinearGradient>
+
+        {profile?.is_coordinator ? (
+          <Card tone="low">
+            <IconTile name="verified-user" bg={colors.surfaceContainerLowest} />
+            <Text variant="headline">{t('admin.title')}</Text>
+            <Text>{t('admin.homeBody')}</Text>
+            <Button variant="secondary" label={t('admin.open')} icon="arrow-forward" onPress={() => router.push('/admin')} />
+          </Card>
+        ) : null}
 
         <View style={{ gap: space.md, marginTop: space.lg }}>
           <Text variant="eyebrow">{t('welcome.statsEyebrow')}</Text>
@@ -103,21 +138,23 @@ export default function Welcome() {
           </Row>
         </Card>
 
-        <View style={{ alignItems: 'center', gap: space.md }}>
-          <Text style={{ textAlign: 'center' }}>
-            {t('welcome.haveAccount')}{' '}
-            <Text style={styles.link} onPress={() => router.push('/sign-in')} accessibilityRole="link">
-              {t('welcome.signIn')}
+        {profile ? null : (
+          <View style={{ alignItems: 'center', gap: space.md }}>
+            <Text style={{ textAlign: 'center' }}>
+              {t('welcome.haveAccount')}{' '}
+              <Text style={styles.link} onPress={() => router.push('/sign-in')} accessibilityRole="link">
+                {t('welcome.signIn')}
+              </Text>
             </Text>
-          </Text>
-          <Text
-            style={styles.link}
-            onPress={() => router.push({ pathname: '/sign-in', params: { mode: 'create' } })}
-            accessibilityRole="link"
-          >
-            {t('welcome.createAccount')}
-          </Text>
-        </View>
+            <Text
+              style={styles.link}
+              onPress={() => router.push({ pathname: '/sign-in', params: { mode: 'create' } })}
+              accessibilityRole="link"
+            >
+              {t('welcome.createAccount')}
+            </Text>
+          </View>
+        )}
         <Text variant="bodySmall" style={{ textAlign: 'center' }}>
           {t('common.serviceOf')}
         </Text>
@@ -133,8 +170,8 @@ const styles = StyleSheet.create({
   link: { color: colors.primary, fontFamily: fonts.bodySemi, textDecorationLine: 'underline' },
   roleCard: { borderRadius: radius.xl, padding: space.xl, gap: space.md },
   driverCta: {
-    alignSelf: 'flex-start',
     backgroundColor: colors.tertiaryContainer,
+    alignItems: 'center',
     borderRadius: radius.full,
     paddingHorizontal: space.lg,
     minHeight: 52,

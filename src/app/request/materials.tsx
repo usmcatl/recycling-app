@@ -1,7 +1,7 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { Button, Header, Icon, IconTile, Row, Screen, Text } from '@/components/ui';
+import { Button, Card, Header, Icon, IconTile, Row, Screen, Text } from '@/components/ui';
 import { MATERIALS } from '@/lib/constants';
 import type { MaterialId } from '@/lib/types';
 import { useRequestDraft } from '@/providers/request-draft';
@@ -10,6 +10,8 @@ import { colors, fonts, radius, space } from '@/theme';
 export default function SelectMaterials() {
   const { t } = useTranslation();
   const { draft, update } = useRequestDraft();
+  // set when a later step found its selections gone (e.g. after a page reload)
+  const { restarted } = useLocalSearchParams<{ restarted?: string }>();
   const selected = new Set(draft.materials);
 
   function toggle(id: MaterialId) {
@@ -36,6 +38,12 @@ export default function SelectMaterials() {
       >
         <Text variant="eyebrow">{t('materialsStep.eyebrow')}</Text>
         <Text variant="display">{t('materialsStep.headline')}</Text>
+        {restarted ? (
+          <Card tone="high" style={{ flexDirection: 'row' }}>
+            <Icon name="info-outline" />
+            <Text style={{ flex: 1 }}>{t('materialsStep.restarted')}</Text>
+          </Card>
+        ) : null}
 
         {MATERIALS.map((m) => {
           const on = selected.has(m.id);
@@ -68,15 +76,19 @@ export default function SelectMaterials() {
           );
         })}
 
-        <Pressable
-          onPress={() => toggle('other')}
-          accessibilityRole="checkbox"
-          accessibilityState={{ checked: otherOn }}
-          style={[styles.other, otherOn && { borderColor: colors.primary }]}
-        >
-          <IconTile name="help-outline" bg={colors.surfaceContainerHigh} color={colors.onSurfaceVariant} size={40} />
-          <Text variant="title">{t('materials.other')}</Text>
-          <Text variant="bodySmall">{t('materials.otherDesc')}</Text>
+        {/* The text box sits outside the tappable area, so tapping into it doesn't switch "Something else" off. */}
+        <View style={[styles.other, otherOn && { borderColor: colors.primary }]}>
+          <Pressable
+            onPress={() => toggle('other')}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: otherOn }}
+            style={styles.otherToggle}
+          >
+            <IconTile name="help-outline" bg={colors.surfaceContainerHigh} color={colors.onSurfaceVariant} size={40} />
+            <Text variant="title">{t('materials.other')}</Text>
+            <Text variant="bodySmall">{t('materials.otherDesc')}</Text>
+            <Icon name={otherOn ? 'check-circle' : 'add-circle'} color={otherOn ? colors.primary : colors.outlineVariant} />
+          </Pressable>
           {otherOn ? (
             <TextInput
               value={draft.otherMaterial}
@@ -87,7 +99,9 @@ export default function SelectMaterials() {
               autoFocus
             />
           ) : null}
-        </Pressable>
+        </View>
+        {/* room so the box isn't hidden behind the Confirm bar */}
+        <View style={{ height: 96 }} />
       </Screen>
     </View>
   );
@@ -107,6 +121,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
   },
   selectedText: { color: colors.onPrimary, fontFamily: fonts.bodySemi, fontSize: 11 },
+  otherToggle: { alignItems: 'center', gap: space.sm, alignSelf: 'stretch' },
   other: {
     alignItems: 'center',
     gap: space.sm,
