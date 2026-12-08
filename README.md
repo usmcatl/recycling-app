@@ -9,6 +9,10 @@ Built with Expo (React Native, SDK 57) + Expo Router, backed by Supabase. One co
 - **Android app**: an APK built locally, downloadable from [Releases](https://github.com/usmcatl/recycling-app/releases).
 - **Mobile web app** for iPhone and everyone else: https://usmcatl.github.io/recycling-app/
   (in Safari, tap Share → *Add to Home Screen* to get an app icon and full-screen view).
+- **Demo** with sample data stored on the device, no sign-up: https://usmcatl.github.io/recycling-app/demo/
+
+The app runs on a real Supabase database (see [Connecting Supabase](#connecting-supabase)).
+[CHANGELOG.md](CHANGELOG.md) lists what changed in each version.
 
 ## How it works
 
@@ -66,11 +70,16 @@ npm install
 npx expo start --web
 ```
 
-With no Supabase keys configured the app runs in **demo mode**: sample Lakeside data is stored
-on the device, any email signs in, and any 6-digit code works. A blue banner marks demo mode.
-To help testers reach every step, demo mode adds a "simulate a completed pickup" button on a
-donor's request and lets drivers start a route before its day.
+The Supabase project's URL and publishable key are in `.env` (both are public by design; row-level
+security protects the data), so `npx expo start` talks to the real database. Run with both
+variables empty for **demo mode**: sample Lakeside data is stored on the device, any email signs
+in, and any 6-digit code works. A blue banner marks demo mode, which also adds a "simulate a
+completed pickup" button on a donor's request and lets drivers start a route before its day.
 Maps use OpenStreetMap, so no API key is needed.
+"Use my current location" pins the spot from a recent cached position when there is one, then fills in
+the street: the phone's own geocoder on Android/iOS, and OpenStreetMap's free
+[Nominatim](https://nominatim.org/) service on the web (also no key; fine for this volume, at most one
+lookup per tap).
 
 ## Publishing the mobile web version
 
@@ -78,8 +87,9 @@ Maps use OpenStreetMap, so no API key is needed.
 npm run deploy:web
 ```
 
-This exports the web build to `dist/` and pushes it to the `gh-pages` branch, which GitHub Pages
-serves at https://usmcatl.github.io/recycling-app/.
+This builds the real app into `dist/` and the demo into `dist/demo/` (`scripts/build-web.js`) and
+pushes both to the `gh-pages` branch, which GitHub Pages serves at
+https://usmcatl.github.io/recycling-app/ and https://usmcatl.github.io/recycling-app/demo/.
 
 ## Installing the APK (Android)
 
@@ -108,26 +118,35 @@ otherwise it runs in demo mode.
 
 ## Connecting Supabase
 
+The live project is `recycling-app` (ref `nbpuokgacmcznralglks`). To set up a fresh one:
+
 1. Create a project at [supabase.com](https://supabase.com).
 2. In the SQL editor, run [`supabase/migrations/0001_init.sql`](supabase/migrations/0001_init.sql).
-   It creates the tables, row-level security, the route/stop/rating functions, the private
+   It creates the tables, row-level security, the route/stop/feedback functions, the private
    `pickup-photos` storage bucket, the leaderboard, and the realtime publication.
    `npm run test:db` runs the schema against an in-memory Postgres and checks the rules
-   (cutoffs, bag limit, photo and wait-before-no-show, location sharing, who can see feedback).
-3. **Authentication → Email templates → Magic Link**: include the code so users can type it, e.g.
-   `Your Recycle Connect code: {{ .Token }}`. Then set up a custom SMTP sender under
-   *Authentication → SMTP*; the built-in sender is heavily rate-limited.
-4. Copy `.env.example` to `.env.local` and fill in `EXPO_PUBLIC_SUPABASE_URL` and
-   `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (Project Settings → API).
-5. Restart `npx expo start`.
+   (cutoffs, bag limit, photo and wait-before-no-show, location sharing, who can see feedback,
+   coordinators).
+3. **Authentication → Emails → SMTP settings**: add a custom SMTP sender (for example the program
+   coordinator's Gmail with an app password). Supabase's built-in sender only delivers to the
+   project's own team members and a few messages an hour, so real users need this.
+4. **Authentication → Emails → Templates** (Magic Link and Confirm signup): show the code so
+   people can type it, e.g. `Your Recycle Connect code: {{ .Token }}`. Set the email OTP length
+   to 6 under **Authentication → Sign In / Providers → Email**.
+5. Put the project's URL and publishable key in `.env` (Project Settings → API).
+6. Make someone a coordinator, in the SQL editor:
+   `insert into public.coordinators values ('name@example.com');`
+   (lower-case email; it takes effect the next time they save their profile).
 
 ### Security model
 
 - Donors see only their own requests. Drivers see open requests plus the ones they hold.
+- Coordinators (listed by sign-in email in `coordinators`) can read every profile, request and
+  feedback entry. The flag is set by the database, never by the app.
 - A donor's WhatsApp number is visible only to the driver who accepted their request, and vice versa.
-- Status changes go through `claim_request`, `release_request`, `advance_request`, and
-  `cancel_request` (security-definer functions), so two drivers can't claim the same request and
-  statuses can't skip steps.
+- Changes go through security-definer functions (`create_request`, `cancel_request`,
+  `claim_route`, `start_route`, `collect_stop`, `complete_route`, …), so two drivers can't take
+  the same route and statuses can't skip steps.
 - The leaderboard exposes only first name + last initial.
 
 ## Project layout

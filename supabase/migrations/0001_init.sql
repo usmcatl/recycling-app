@@ -26,6 +26,14 @@ as $$
   select ((d - 1)::timestamp + interval '20 hours') at time zone 'America/Mexico_City';
 $$;
 
+-- Today's date at Lake Chapala (the database clock runs on UTC, six hours ahead).
+create or replace function public.lakeside_today()
+returns date
+language sql stable
+as $$
+  select (now() at time zone 'America/Mexico_City')::date;
+$$;
+
 -- Bags/boxes per stop when the route's driver hasn't set their own limit.
 create or replace function public.default_bag_limit() returns int language sql immutable as $$ select 3 $$;
 create or replace function public.no_show_wait() returns interval language sql immutable as $$ select interval '5 minutes' $$;
@@ -61,13 +69,14 @@ create table public.profiles (
   vehicle_plate_state  text,
   max_bags             int check (max_bags between 1 and 20), -- drivers; null = default_bag_limit()
   conduct_accepted_at  timestamptz,
+  is_coordinator       boolean not null default false, -- set from public.coordinators, never by the user
   notify_push          boolean not null default true,
   notify_whatsapp      boolean not null default true,
   notify_email         boolean not null default false,
   notify_updates       boolean not null default true,
   notify_status        boolean not null default true,
   notify_impact        boolean not null default true,
-  notify_tips          boolean not null default false,
+  notify_tips          boolean not null default true,
   created_at           timestamptz not null default now(),
   updated_at           timestamptz not null default now()
 );
@@ -170,6 +179,33 @@ create table public.driver_locations (
 -- Helpers
 -- ---------------------------------------------------------------------------
 
+-- Program coordinators, by sign-in email. Only the database owner can change this list
+-- (no policies), e.g. in the Supabase SQL editor: insert into coordinators values ('name@example.com');
+create table public.coordinators (
+  email  text primary key check (email = lower(email))
+);
+
+-- Keeps profiles.is_coordinator in step with the coordinators list on every save, so nobody
+-- can make themselves a coordinator by editing their own profile.
+create or replace function public.set_coordinator_flag()
+returns trigger
+language plpgsql security definer set search_path = public
+as $$
+begin
+  new.is_coordinator := exists (
+    select 1 from coordinators c join auth.users u on lower(u.email) = c.email where u.id = new.id
+  );
+  return new;
+end;
+$$;
+
+create or replace function public.is_coordinator()
+returns boolean
+language sql stable security definer set search_path = public
+as $$
+  select coalesce((select is_coordinator from profiles where id = auth.uid()), false);
+$$;
+
 create or replace function public.is_driver()
 returns boolean
 language sql stable security definer set search_path = public
@@ -249,6 +285,10 @@ create policy "profiles: read counterpart" on public.profiles for select using (
        or (r.driver_id = profiles.id and r.donor_id = auth.uid())
   )
 );
+create trigger profiles_coordinator_flag before insert or update on public.profiles
+  for each row execute function public.set_coordinator_flag();
+
+create policy "profiles: coordinator reads all" on public.profiles for select using (public.is_coordinator());
 create policy "profiles: insert own" on public.profiles for insert with check (id = auth.uid());
 create policy "profiles: update own" on public.profiles for update using (id = auth.uid()) with check (id = auth.uid());
 
@@ -264,6 +304,10 @@ create policy "requests: driver reads open and assigned" on public.pickup_reques
 
 -- Feedback is private: people only see what they gave.
 create policy "ratings: read own given" on public.ratings for select using (rater_id = auth.uid());
+create policy "ratings: coordinator reads all" on public.ratings for select using (public.is_coordinator());
+create policy "requests: coordinator reads all" on public.pickup_requests for select using (public.is_coordinator());
+create policy "reliability: coordinator reads all" on public.reliability_events for select using (public.is_coordinator());
+alter table public.coordinators enable row level security;
 
 create policy "locations: driver writes own" on public.driver_locations
   for all using (driver_id = auth.uid()) with check (driver_id = auth.uid());
@@ -363,7 +407,7 @@ begin
   if not is_driver() then raise exception 'Only drivers can claim routes'; end if;
   select * into r from routes where id = p_route for update;
   if r.id is null or r.status <> 'open' then raise exception 'This route is no longer available'; end if;
-  if r.route_date < current_date then raise exception 'This route has passed'; end if;
+  if r.route_date < lakeside_today() then raise exception 'This route has passed'; end if;
 
   if p_every_week then
     insert into route_commitments (community, driver_id) values (r.community, auth.uid())
@@ -428,7 +472,9 @@ declare
   r routes;
 begin
   update routes set status = 'in_progress', started_at = now()
-   where id = p_route and driver_id = auth.uid() and status = 'claimed' and route_date <= current_date
+   where id = p_route and driver_id = auth.uid() and status = 'claimed'
+     -- coordinators may start early, to try the driver steps while testing
+     and (route_date <= lakeside_today() or is_coordinator())
   returning * into r;
   if r.id is null then raise exception 'Route can only be started on its day'; end if;
   perform sync_stops(r.id);

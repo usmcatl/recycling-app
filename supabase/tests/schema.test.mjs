@@ -9,7 +9,7 @@ const db = new PGlite();
 const stubs = `
   create role anon; create role authenticated;
   create schema auth;
-  create table auth.users (id uuid primary key);
+  create table auth.users (id uuid primary key, email text);
   create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
   create schema storage;
   create table storage.buckets (id text primary key, name text, public boolean);
@@ -57,13 +57,13 @@ const C = '00000000-0000-0000-0000-00000000000c'; // donor, next week
 const D = '00000000-0000-0000-0000-00000000000d'; // driver
 const E = '00000000-0000-0000-0000-00000000000e'; // other driver
 for (const [id, role, name] of [[A, 'donor', 'Ana López'], [B, 'donor', 'Beto Ruiz'], [C, 'donor', 'Carla Díaz'], [D, 'driver', 'Diego Vega'], [E, 'driver', 'Eva Soto']]) {
-  await db.query('insert into auth.users (id) values ($1)', [id]);
+  await db.query('insert into auth.users (id, email) values ($1, $2)', [id, `${name.split(' ')[0].toLowerCase()}@example.com`]);
   await db.query("insert into profiles (id, role, full_name, community, whatsapp) values ($1, $2, $3, 'Ajijic', '+52 376 000 0000')", [id, role, name]);
 }
 
 // next two Tuesdays (Ajijic = weekday 2) that are still before the cutoff
 const { rows: [d] } = await db.query(`
-  select min(x::date)::text as d1, (min(x::date) + 7)::text as d2 from generate_series(current_date + 2, current_date + 9, interval '1 day') x
+  select min(x::date)::text as d1, (min(x::date) + 7)::text as d2 from generate_series(lakeside_today() + 2, lakeside_today() + 9, interval '1 day') x
   where extract(dow from x) = 2`);
 const create = `select * from create_request($1::text[], null, $2, $3::date, $4::pickup_mode, null, 'Calle 1', 'Ajijic', 20.3, -103.26, $5)`;
 
@@ -77,10 +77,10 @@ await expectError(A, create, [['paper'], 4, d.d1, 'doorstep', 20], /up to 3 bags
 
 const { rows: mine } = await as(A, 'select id from pickup_requests');
 ok(mine.length === 1 && mine[0].id === ra.id, 'RLS: donor only sees own requests');
-await expectError(A, "insert into pickup_requests (donor_id, route_id, route_date, materials, bag_count, address, community, estimated_kg) values ($1, $2, current_date, '{paper}', 1, 'x', 'Ajijic', 1)", [A, ra.route_id], /permission|policy|row-level/i, 'RLS: no direct inserts');
+await expectError(A, "insert into pickup_requests (donor_id, route_id, route_date, materials, bag_count, address, community, estimated_kg) values ($1, $2, lakeside_today(), '{paper}', 1, 'x', 'Ajijic', 1)", [A, ra.route_id], /permission|policy|row-level/i, 'RLS: no direct inserts');
 
 // --- drivers claim ---
-const { rows: board } = await as(D, 'select * from route_board(current_date, current_date + 14)');
+const { rows: board } = await as(D, 'select * from route_board(lakeside_today(), lakeside_today() + 14)');
 ok(board.length === 1 && Number(board[0].stop_count) === 2, 'route board shows the route with 2 stops');
 await expectError(A, 'select * from claim_route($1, false)', [ra.route_id], /Only drivers/, 'donor cannot claim');
 await as(D, 'select * from claim_route($1, true)', [ra.route_id]);
@@ -103,8 +103,8 @@ ok(rc.status === 'claimed' && rc.driver_id === D, 'weekly driver gets next week�
 
 // --- route day ---
 await expectError(D, 'select * from start_route($1)', [ra.route_id], /on its day/, 'cannot start before the route day');
-await db.query('update routes set route_date = current_date where id = $1', [ra.route_id]);
-await db.query('update pickup_requests set route_date = current_date where route_id = $1', [ra.route_id]);
+await db.query('update routes set route_date = lakeside_today() where id = $1', [ra.route_id]);
+await db.query('update pickup_requests set route_date = lakeside_today() where route_id = $1', [ra.route_id]);
 await as(D, 'insert into driver_locations (driver_id, lat, lng) values ($1, 20.3, -103.26)', [D]);
 const { rows: seenBefore } = await as(A, 'select * from driver_locations');
 ok(seenBefore.length === 0, 'location: donor cannot see the driver before the route starts');
@@ -154,7 +154,7 @@ const { rows: [ev1] } = await db.query('select count(*)::int as n from reliabili
 ok(ev1.n === 0, 'skipping before the cutoff is not a late drop');
 
 // late cancel: move C’s route to tomorrow so we’re past the 20:00-the-night-before cutoff only if it's late; force it
-await db.query("update pickup_requests set route_date = current_date where id = $1", [rc.id]);
+await db.query("update pickup_requests set route_date = lakeside_today() where id = $1", [rc.id]);
 await as(C, 'select * from cancel_request($1)', [rc.id]);
 const { rows: [ev2] } = await db.query("select count(*)::int as n from reliability_events where user_id = $1", [C]);
 ok(ev2.n === 1, 'cancelling on the route day records a late drop');
@@ -175,6 +175,33 @@ ok(gone.length === 0, 'Mezcala and Santa Cruz de la Soledad are out of the servi
 
 const { rows: lb } = await as(A, 'select * from leaderboard(null, 10)');
 ok(lb.length === 1 && lb[0].display_name === 'Ana L.', `leaderboard shows "${lb[0]?.display_name}"`);
+
+// --- coordinator ---
+const K = '00000000-0000-0000-0000-0000000000cc';
+await db.query("insert into coordinators (email) values ('kim@example.com')");
+await db.query("insert into auth.users (id, email) values ($1, 'Kim@Example.com')", [K]);
+await as(K, "insert into profiles (id, role, full_name, community) values ($1, 'driver', 'Kim Coordinator', 'Ajijic')", [K]);
+const { rows: [kim] } = await db.query('select is_coordinator from profiles where id = $1', [K]);
+ok(kim.is_coordinator === true, 'coordinator flag set from the coordinators list (email case ignored)');
+await as(A, 'update profiles set is_coordinator = true where id = $1', [A]);
+const { rows: [ana] } = await db.query('select is_coordinator from profiles where id = $1', [A]);
+ok(ana.is_coordinator === false, 'nobody can make themselves a coordinator');
+const { rows: allReq } = await as(K, 'select id from pickup_requests');
+const { rows: [reqCount] } = await db.query('select count(*)::int as n from pickup_requests');
+ok(allReq.length === reqCount.n, `coordinator sees every pickup (${allReq.length})`);
+const { rows: allFeedback } = await as(K, 'select * from ratings');
+ok(allFeedback.length === 2, `coordinator sees all feedback (${allFeedback.length})`);
+const { rows: allPeople } = await as(K, 'select id from profiles');
+ok(allPeople.length === 6, `coordinator sees every donor and driver (${allPeople.length})`);
+const { rows: notCoord } = await as(A, 'select * from coordinators');
+ok(notCoord.length === 0, 'the coordinator list is hidden from everyone else');
+// coordinators may start a route before its day, to test the driver steps
+const { rows: [early] } = await db.query("insert into routes (community, route_date) values ('Chapala', lakeside_today() + 3) returning id");
+await as(K, 'select * from claim_route($1, false)', [early.id]);
+await as(K, 'select * from start_route($1)', [early.id]);
+const { rows: [earlyNow] } = await db.query('select status from routes where id = $1', [early.id]);
+ok(earlyNow.status === 'in_progress', 'coordinator can start a route early for testing');
+await expectError(E, 'select * from start_route($1)', [same[0]], /on its day/, 'other drivers still wait for the route day');
 
 console.log(failures ? `\n${failures} FAILED` : '\nALL PASSED');
 process.exit(failures ? 1 : 0);

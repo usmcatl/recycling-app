@@ -2,6 +2,7 @@ import { demoApi } from './api-demo';
 import { isSupabaseConfigured, supabaseApi } from './api-supabase';
 import type {
   CommunityStats,
+  FeedbackEntry,
   LatLng,
   LeaderboardRow,
   PickupRequest,
@@ -37,6 +38,8 @@ export interface Api {
   createRequest(draft: RequestDraft): Promise<PickupRequest>;
   /** Most bags/boxes one stop may have on a community's route that day (set by its driver). */
   bagLimit(community: string, routeDate: string): Promise<number>;
+  /** A community's route dates, from today on, whose route has already started or finished. */
+  closedRouteDates(community: string): Promise<string[]>;
   listMyRequests(): Promise<PickupRequest[]>;
   cancelRequest(id: string): Promise<void>;
 
@@ -85,6 +88,14 @@ export interface Api {
   // impact
   leaderboard(period: 'month' | 'all'): Promise<LeaderboardRow[]>;
   communityStats(): Promise<CommunityStats>;
+
+  // coordinator (needs profiles.is_coordinator; the database refuses everyone else)
+  /** Every pickup request, newest first. */
+  adminPickups(): Promise<PickupRequest[]>;
+  /** Everyone who has signed up, by name. */
+  adminPeople(): Promise<Profile[]>;
+  /** All feedback, newest first. */
+  adminFeedback(): Promise<FeedbackEntry[]>;
 
   /** Demo mode only: finish a donor's pickup with a sample driver so testers can reach feedback. */
   demoCompletePickup?(requestId: string): Promise<void>;

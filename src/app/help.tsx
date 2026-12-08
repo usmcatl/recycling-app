@@ -9,7 +9,7 @@ import { colors, space } from '@/theme';
 export default function Help() {
   const { t } = useTranslation();
   const [open, setOpen] = useState<number | null>(0);
-  const faqs = [1, 2, 3, 4, 5, 6].map((n) => ({ q: t(`help.q${n}`), a: t(`help.a${n}`) }));
+  const faqs = [1, 2, 3, 4, 5, 6, 7].map((n) => ({ q: t(`help.q${n}`), a: t(`help.a${n}`) }));
 
   return (
     <View style={{ flex: 1 }}>
@@ -37,7 +37,13 @@ export default function Help() {
             {t('help.stillNeed')}
           </Text>
           <Text style={{ color: colors.onPrimaryContainer }}>{t('help.stillNeedBody')}</Text>
-          <Button variant="secondary" icon="mail" label={t('help.email')} onPress={() => Linking.openURL(`mailto:${SUPPORT_EMAIL}`)} />
+          {SUPPORT_EMAIL ? (
+            <Button variant="secondary" icon="mail" label={t('help.email')} onPress={() => Linking.openURL(`mailto:${SUPPORT_EMAIL}`)} />
+          ) : (
+            <Text variant="bodySmall" style={{ color: colors.onPrimaryContainer }}>
+              {t('help.emailSoon')}
+            </Text>
+          )}
         </Card>
       </Screen>
     </View>

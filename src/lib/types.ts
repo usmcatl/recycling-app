@@ -41,6 +41,9 @@ export type Profile = {
   /** drivers: most bags/boxes they take per stop (null = DEFAULT_BAG_LIMIT) */
   max_bags: number | null;
   conduct_accepted_at: string | null;
+  /** program coordinator: sees every pickup, donor, driver and feedback (set by the database) */
+  is_coordinator: boolean;
+  created_at?: string;
   notify_push: boolean;
   notify_whatsapp: boolean;
   notify_email: boolean;
@@ -138,6 +141,15 @@ export type Rating = {
   answers: Record<string, boolean>;
   comment: string | null;
   created_at: string;
+};
+
+/** A feedback entry as the coordinator sees it: who gave it, about whom, on which pickup. */
+export type FeedbackEntry = Rating & {
+  case_code: string;
+  rater_name: string;
+  ratee_name: string;
+  /** who the feedback is about */
+  ratee_role: Role;
 };
 
 /** Track record shown next to someone's name, counted automatically. */

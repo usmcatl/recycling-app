@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { KeyboardAvoidingView, Platform } from 'react-native';
 import { Button, Card, DemoBanner, ErrorText, Field, Header, Screen, Text } from '@/components/ui';
 import { api } from '@/lib/api';
+import { friendlyError } from '@/lib/errors';
 import { colors } from '@/theme';
 
 export default function SignIn() {
@@ -27,7 +28,7 @@ export default function SignIn() {
       setEmail(clean);
       setSent(true);
     } catch (e) {
-      setError((e as Error).message);
+      setError(friendlyError(e, t).message);
     }
   }
 
@@ -36,10 +37,10 @@ export default function SignIn() {
     try {
       await api.verifyCode(email, code.trim());
       const existing = await api.getMyProfile();
-      if (existing) router.replace(existing.role === 'driver' ? '/map' : '/home');
+      if (existing) router.replace('/');
       else router.replace({ pathname: '/profile-setup', params: role ? { role } : {} });
     } catch (e) {
-      setError((e as Error).message);
+      setError(friendlyError(e, t).message);
     }
   }
 

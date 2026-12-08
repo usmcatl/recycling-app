@@ -1,5 +1,5 @@
 import { COMMUNITIES, CUTOFF_HOUR, ROUTE_SCHEDULE, URGENT_HOUR, type Community } from './constants';
-import { toIsoDate } from './format';
+import { lakesideNow, toIsoDate } from './format';
 
 export function isCommunity(name: string | null | undefined): name is Community {
   return !!name && (COMMUNITIES as readonly string[]).includes(name);
@@ -23,7 +23,7 @@ export function cutoffFor(routeDate: string) {
   return d;
 }
 
-export function isPastCutoff(routeDate: string, now = new Date()) {
+export function isPastCutoff(routeDate: string, now = lakesideNow()) {
   return now >= cutoffFor(routeDate);
 }
 
@@ -31,7 +31,7 @@ export function isPastCutoff(routeDate: string, now = new Date()) {
  * A route date the donor has just missed: sign-up has closed but the route day hasn't
  * passed yet (from 8 PM the night before through the route day). Null otherwise.
  */
-export function missedRouteDate(community: string | null | undefined, now = new Date()) {
+export function missedRouteDate(community: string | null | undefined, now = lakesideNow()) {
   const weekday = routeWeekday(community);
   if (weekday == null) return null;
   const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -44,14 +44,14 @@ export function missedRouteDate(community: string | null | undefined, now = new 
 }
 
 /** True from URGENT_HOUR the night before through the route day itself. */
-export function isUrgent(routeDate: string, now = new Date()) {
+export function isUrgent(routeDate: string, now = lakesideNow()) {
   const from = cutoffFor(routeDate);
   from.setHours(URGENT_HOUR, 0, 0, 0);
   return now >= from && routeDate >= toIsoDate(now);
 }
 
 /** The next `count` route dates for a community that are still open for changes. */
-export function upcomingRouteDates(community: string | null | undefined, count = 3, now = new Date()) {
+export function upcomingRouteDates(community: string | null | undefined, count = 3, now = lakesideNow()) {
   const weekday = routeWeekday(community);
   if (weekday == null) return [];
   const dates: string[] = [];
@@ -66,7 +66,7 @@ export function upcomingRouteDates(community: string | null | undefined, count =
 }
 
 /** The next `days` days of every community's route, soonest first. */
-export function upcomingRouteDays(days = 14, now = new Date()) {
+export function upcomingRouteDays(days = 14, now = lakesideNow()) {
   const out: { community: Community; route_date: string }[] = [];
   const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   for (let i = 0; i <= days; i++) {
@@ -77,6 +77,6 @@ export function upcomingRouteDays(days = 14, now = new Date()) {
   return out;
 }
 
-export function todayIso(now = new Date()) {
+export function todayIso(now = lakesideNow()) {
   return toIsoDate(now);
 }

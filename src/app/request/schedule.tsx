@@ -1,11 +1,13 @@
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
 import { useDateLabel } from '@/components/requests';
 import { Button, Card, Header, Icon, IconTile, Screen, Text, type IconName } from '@/components/ui';
 import { formatDateTime, weekdayName } from '@/lib/format';
+import { api } from '@/lib/api';
 import { cutoffFor, missedRouteDate, routeWeekday, upcomingRouteDates } from '@/lib/schedule';
+import { useData } from '@/lib/use-data';
 import type { PickupMode } from '@/lib/types';
 import { useRequestDraft } from '@/providers/request-draft';
 import { useSession } from '@/providers/session';
@@ -23,13 +25,22 @@ export default function Schedule() {
   const dateLabel = useDateLabel();
   const community = profile?.community ?? null;
   const weekday = routeWeekday(community);
-  const dates = upcomingRouteDates(community, 3);
+  // skip a date whose route is already under way (a driver can start on the morning of the route day)
+  const { data: closed } = useData(() => (community ? api.closedRouteDates(community) : Promise.resolve([])), [community]);
+  const dates = upcomingRouteDates(community, 4)
+    .filter((d) => !closed?.includes(d))
+    .slice(0, 3);
+  const startedDate = upcomingRouteDates(community, 4).find((d) => closed?.includes(d));
   const missed = missedRouteDate(community);
 
   // default to the soonest route day
   useEffect(() => {
     if (!draft.routeDate && dates[0]) update({ routeDate: dates[0] });
   }, [draft.routeDate, dates, update]);
+
+  if (!draft.materials.length) {
+    return <Redirect href={{ pathname: '/request/materials', params: { restarted: '1' } }} />;
+  }
 
   if (weekday == null) {
     return (
@@ -57,6 +68,13 @@ export default function Schedule() {
         <Text variant="eyebrow">{t('scheduleStep.eyebrow')}</Text>
         <Text variant="display">{t('scheduleStep.headline')}</Text>
         <Text>{t('scheduleStep.body', { community, day: weekdayName(weekday) })}</Text>
+
+        {startedDate ? (
+          <Card tone="high" style={{ flexDirection: 'row' }}>
+            <Icon name="directions-car" />
+            <Text style={{ flex: 1 }}>{t('scheduleStep.started', { date: dateLabel(startedDate) })}</Text>
+          </Card>
+        ) : null}
 
         {missed ? (
           <Card tone="high" style={{ flexDirection: 'row' }}>
