@@ -107,3 +107,50 @@ export async function addressFor(pos: LatLng): Promise<FoundAddress> {
   };
   return withTimeout(lookup(), ADDRESS_TIMEOUT_MS).catch(() => ({ street: null, community: null }));
 }
+
+/** The service area: the north shore from Jocotepec to Chapala, with a little margin. */
+const SERVICE_AREA = { west: -103.5, east: -103.1, south: 20.2, north: 20.4 };
+
+export function inServiceArea(pos: LatLng) {
+  return (
+    pos.lng >= SERVICE_AREA.west && pos.lng <= SERVICE_AREA.east && pos.lat >= SERVICE_AREA.south && pos.lat <= SERVICE_AREA.north
+  );
+}
+
+export type AddressCheck =
+  | { status: 'found'; pos: LatLng }
+  /** no such street on the map inside the service area */
+  | { status: 'notFound' }
+  /** the map service couldn't be reached; don't hold the donor up for that */
+  | { status: 'unavailable' };
+
+async function searchMap(query: string): Promise<LatLng | null> {
+  const { west, north, east, south } = SERVICE_AREA;
+  const url =
+    'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=mx&bounded=1' +
+    `&viewbox=${west},${north},${east},${south}&accept-language=es&q=${encodeURIComponent(query)}`;
+  const res = await fetch(url, { headers: { Accept: 'application/json' } });
+  if (!res.ok) throw new Error(`Address search failed (${res.status})`);
+  const [hit] = (await res.json()) as { lat: string; lon: string }[];
+  return hit ? { lat: Number(hit.lat), lng: Number(hit.lon) } : null;
+}
+
+/**
+ * Checks a typed pickup address against OpenStreetMap, so a made-up street doesn't end up on
+ * a driver's route. Tries the address as typed, then just the street (house numbers are
+ * rarely mapped at Lakeside), always inside the service area.
+ */
+export async function checkAddress(address: string, community: string): Promise<AddressCheck> {
+  const typed = address.trim();
+  // "Calle Colón 12, int. 3" → "Calle Colón"
+  const street = typed.split(',')[0].replace(/\s*(#|no\.?|núm\.?|num\.?)?\s*\d+[a-zA-Z]?\b.*$/i, '').trim();
+  try {
+    const pos = await withTimeout(
+      (async () => (await searchMap(`${typed}, ${community}`)) ?? (street && street !== typed ? searchMap(`${street}, ${community}`) : null))(),
+      ADDRESS_TIMEOUT_MS,
+    );
+    return pos ? { status: 'found', pos } : { status: 'notFound' };
+  } catch {
+    return { status: 'unavailable' };
+  }
+}

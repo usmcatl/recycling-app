@@ -113,6 +113,11 @@ const en = {
     invalidEmail: 'Enter a valid email address',
   },
   profile: {
+    outsideArea: 'That location is outside our service area (Jocotepec to Chapala). Pin it when you’re at your pickup spot, or type the address instead.',
+    checkingAddress: 'Checking your address…',
+    keptAddress: 'This address will be saved without a map pin. Tap Save profile again. The coordinator may contact you to confirm where it is.',
+    keepAddress: 'My address is right. Keep it without a map pin.',
+    addressUnfound: 'We couldn’t find “{{address}}” on the map in {{community}}. Check the street name and community, or use your current location when you’re at the pickup spot.',
     vehicleRequired: 'Please fill in your vehicle’s make, model, color and plate number so donors can recognize you.',
     privacyDriver: 'Your WhatsApp number is only shared with donors on the routes you take.',
     title: 'Profile',
@@ -519,6 +524,7 @@ const en = {
     generic: 'Something went wrong. Please try again. If it keeps happening, contact the program coordinator from Help.',
   },
   admin: {
+    notOnMap: 'Address not on map',
     aboutDonor: '{{rater}} about donor {{ratee}}',
     aboutDriver: '{{rater}} about driver {{ratee}}',
     problemReported: 'Problem reported',

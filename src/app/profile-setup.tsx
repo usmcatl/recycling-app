@@ -9,7 +9,7 @@ import { api } from '@/lib/api';
 import { friendlyError } from '@/lib/errors';
 import { COMMUNITIES, DEFAULT_BAG_LIMIT } from '@/lib/constants';
 import { weekdayName } from '@/lib/format';
-import { addressFor, locateMe, LocationDeniedError } from '@/lib/locate';
+import { addressFor, checkAddress, inServiceArea, locateMe, LocationDeniedError } from '@/lib/locate';
 import { routeWeekday } from '@/lib/schedule';
 import type { Role } from '@/lib/types';
 import { useSession } from '@/providers/session';
@@ -42,6 +42,12 @@ export default function ProfileSetup() {
   // idle → locating (waiting for a position) → lookingUp (pin set, finding the street) → idle
   const [locating, setLocating] = useState<'idle' | 'locating' | 'lookingUp'>('idle');
   const [addressMissed, setAddressMissed] = useState(false);
+  // the typed address the map couldn't find, and whether the donor chose to keep it anyway
+  const [unfound, setUnfound] = useState<string | null>(null);
+  const [keepUnfound, setKeepUnfound] = useState<string | null>(null);
+  // true when the pin came from looking up the typed address (not from the phone's location)
+  const [pinFromAddress, setPinFromAddress] = useState(false);
+  const [checking, setChecking] = useState(false);
   const [agreed, setAgreed] = useState(!!profile?.conduct_accepted_at);
   const communityDay = routeWeekday(community);
 
@@ -65,7 +71,13 @@ export default function ProfileSetup() {
     setLocating('locating');
     try {
       const pos = await locateMe();
+      if (!inServiceArea(pos)) {
+        setError(t('profile.outsideArea'));
+        return;
+      }
       setCoords(pos); // pin right away; the street name can follow
+      setPinFromAddress(false);
+      setUnfound(null);
       setLocating('lookingUp');
       const found = await addressFor(pos);
       if (found.street) setAddress((cur) => cur.trim() || found.street!);
@@ -89,6 +101,27 @@ export default function ProfileSetup() {
       return setError(t('profile.vehicleRequired'));
     }
     if (!agreed) return setError(t('profile.conductRequired'));
+
+    // A typed address with no pin is checked against the map, so a made-up street can't be
+    // put on a driver's route. Found: it becomes the pin. Not found: the donor fixes it, pins
+    // their location, or knowingly keeps it (the coordinator sees it as not on the map).
+    let pos = coords;
+    const typed = address.trim();
+    if (role === 'donor' && typed && !pos && keepUnfound !== typed) {
+      setChecking(true);
+      const check = await checkAddress(typed, community);
+      setChecking(false);
+      if (check.status === 'notFound') {
+        setUnfound(typed);
+        return;
+      }
+      if (check.status === 'found') {
+        pos = check.pos;
+        setCoords(pos);
+        setPinFromAddress(true);
+      }
+    }
+    setUnfound(null);
     try {
       const saved = await saveProfile({
         role,
@@ -98,8 +131,8 @@ export default function ProfileSetup() {
         locale: profile?.locale ?? currentLocale(),
         community,
         address: address.trim() || null,
-        lat: coords?.lat ?? null,
-        lng: coords?.lng ?? null,
+        lat: pos?.lat ?? null,
+        lng: pos?.lng ?? null,
         vehicle_make: make.trim() || null,
         vehicle_model: model.trim() || null,
         vehicle_color: color.trim() || null,
@@ -189,7 +222,15 @@ export default function ProfileSetup() {
               <Field
                 label={t('profile.address')}
                 value={address}
-                onChangeText={setAddress}
+                onChangeText={(v) => {
+                  setAddress(v);
+                  setUnfound(null);
+                  // a pin worked out from the old text no longer applies
+                  if (pinFromAddress) {
+                    setCoords(null);
+                    setPinFromAddress(false);
+                  }
+                }}
                 placeholder={t('profile.addressPlaceholder')}
                 hint={t('profile.addressHint')}
               />
@@ -222,6 +263,28 @@ export default function ProfileSetup() {
             </>
           ) : null}
           {role === 'donor' && addressMissed ? <Text variant="bodySmall">{t('profile.addressNotFound')}</Text> : null}
+          {role === 'donor' && unfound ? (
+            <Card tone="high" style={{ gap: space.sm }}>
+              <Row gap={space.sm} style={{ alignItems: 'flex-start' }}>
+                <Icon name="wrong-location" color={colors.error} />
+                <Text style={{ flex: 1 }}>{t('profile.addressUnfound', { address: unfound, community })}</Text>
+              </Row>
+              <Text
+                variant="label"
+                style={{ color: colors.primary, textDecorationLine: 'underline' }}
+                accessibilityRole="link"
+                onPress={() => {
+                  setKeepUnfound(unfound);
+                  setUnfound(null);
+                }}
+              >
+                {t('profile.keepAddress')}
+              </Text>
+            </Card>
+          ) : null}
+          {role === 'donor' && keepUnfound && keepUnfound === address.trim() && !coords ? (
+            <Text variant="bodySmall">{t('profile.keptAddress')}</Text>
+          ) : null}
         </Card>
 
         {role === 'driver' ? (
@@ -296,7 +359,7 @@ export default function ProfileSetup() {
         ) : null}
 
         <ErrorText message={error} />
-        <Button label={t('profile.saveProfile')} icon="check-circle" onPress={save} />
+        <Button label={checking ? t('profile.checkingAddress') : t('profile.saveProfile')} icon="check-circle" onPress={save} />
         <Text variant="bodySmall" style={{ textAlign: 'center' }}>
           {role === 'driver' ? t('profile.privacyDriver') : t('profile.privacy')}
         </Text>

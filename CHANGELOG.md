@@ -4,6 +4,12 @@ Each version's Android app stays downloadable from
 [Releases](https://github.com/usmcatl/recycling-app/releases). Issue numbers like 1.2-03 refer
 to the review tracker for that version.
 
+## 1.3.1
+- A typed pickup address is checked against the map when a donor saves their profile. If the
+  street isn't found in their community, they're asked to fix it or pin their location; they
+  can still keep it, and the coordinator sees it marked "Address not on map."
+- A pinned location outside the service area (Jocotepec to Chapala) is refused.
+
 ## 1.3.0 — the real app
 
 Recycle Connect now runs on a real online database (Supabase): accounts, pickups, routes and

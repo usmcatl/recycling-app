@@ -115,6 +115,11 @@ const es: Dictionary = {
     invalidEmail: 'Escribe un correo válido',
   },
   profile: {
+    outsideArea: 'Esa ubicación está fuera de nuestra zona de servicio (de Jocotepec a Chapala). Márcala cuando estés en el lugar de recolección, o escribe la dirección.',
+    checkingAddress: 'Revisando tu dirección…',
+    keptAddress: 'Esta dirección se guardará sin marca en el mapa. Toca Guardar perfil otra vez. La coordinación podría contactarte para confirmar dónde está.',
+    keepAddress: 'Mi dirección es correcta. Guardarla sin marcarla en el mapa.',
+    addressUnfound: 'No encontramos “{{address}}” en el mapa de {{community}}. Revisa el nombre de la calle y la comunidad, o usa tu ubicación actual cuando estés en el lugar de recolección.',
     vehicleRequired: 'Llena la marca, modelo, color y placas de tu vehículo para que los donadores te reconozcan.',
     privacyDriver: 'Tu WhatsApp solo se comparte con los donadores de las rutas que tomes.',
     title: 'Perfil',
@@ -521,6 +526,7 @@ const es: Dictionary = {
     generic: 'Algo salió mal. Inténtalo de nuevo. Si sigue pasando, contacta al coordinador del programa desde Ayuda.',
   },
   admin: {
+    notOnMap: 'Dirección sin ubicar',
     aboutDonor: '{{rater}} sobre el donador {{ratee}}',
     aboutDriver: '{{rater}} sobre el conductor {{ratee}}',
     problemReported: 'Reportó un problema',

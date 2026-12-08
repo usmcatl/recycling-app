@@ -127,6 +127,7 @@ function People({ rows, kind }: { rows: Profile[]; kind: 'donor' | 'driver' }) {
           </Row>
           <Text variant="bodySmall">{[p.community, p.email, p.whatsapp].filter(Boolean).join(' · ')}</Text>
           {kind === 'donor' && p.address ? <Text variant="bodySmall">{p.address}</Text> : null}
+          {kind === 'donor' && p.lat == null ? <Chip label={t('admin.notOnMap')} tone="error" icon="wrong-location" /> : null}
           {kind === 'driver' ? (
             <Text variant="bodySmall">
               {[p.vehicle_color, p.vehicle_make, p.vehicle_model].filter(Boolean).join(' ')} · {formatPlate(p)}
