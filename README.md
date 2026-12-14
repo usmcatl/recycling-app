@@ -52,8 +52,8 @@ has a **Home** button.
 
 **Trust**: everyone has a visible record that is counted automatically: completed pickups, missed
 pickups, and late cancellations (a donor or driver cancelling after the 8 PM cutoff). Feedback
-answers are private: only the person who gave them can read them, and a coordinator role (not built
-yet) will review them.
+answers are private: only the person who gave them can read them, and the program's
+coordinators, who review them.
 
 Stop lifecycle: `open → claimed → en_route → picked_up → deposited`
 (plus `cancelled` by the donor or `no_show` by the driver). Route lifecycle:
@@ -143,7 +143,8 @@ The live project is `recycling-app` (ref `nbpuokgacmcznralglks`). To set up a fr
 
 - Donors see only their own requests. Drivers see open requests plus the ones they hold.
 - Coordinators (listed by sign-in email in `coordinators`) can read every profile, request and
-  feedback entry. The flag is set by the database, never by the app.
+  feedback entry, assign drivers, cancel pickups, pause or remove accounts and set collection
+  days. The flag is set by the database, never by the app.
 - A donor's WhatsApp number is visible only to the driver who accepted their request, and vice versa.
 - Changes go through security-definer functions (`create_request`, `cancel_request`,
   `claim_route`, `start_route`, `collect_stop`, `complete_route`, …), so two drivers can't take
