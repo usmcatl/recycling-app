@@ -1,14 +1,15 @@
-import * as Location from 'expo-location';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { homeHref } from '@/components/nav';
 import { Button, Card, ErrorText, Field, Header, Icon, Row, Screen, Segmented, Text } from '@/components/ui';
 import { currentLocale } from '@/i18n';
 import { api } from '@/lib/api';
+import { friendlyError } from '@/lib/errors';
 import { COMMUNITIES, DEFAULT_BAG_LIMIT } from '@/lib/constants';
 import { weekdayName } from '@/lib/format';
+import { addressFor, checkAddress, inServiceArea, locateMe, LocationDeniedError } from '@/lib/locate';
 import { routeWeekday } from '@/lib/schedule';
 import type { Role } from '@/lib/types';
 import { useSession } from '@/providers/session';
@@ -38,7 +39,15 @@ export default function ProfileSetup() {
   const [plateState, setPlateState] = useState(profile?.vehicle_plate_state ?? '');
   const [maxBags, setMaxBags] = useState(profile?.max_bags ?? DEFAULT_BAG_LIMIT);
   const [error, setError] = useState<string | null>(null);
-  const [locating, setLocating] = useState(false);
+  // idle → locating (waiting for a position) → lookingUp (pin set, finding the street) → idle
+  const [locating, setLocating] = useState<'idle' | 'locating' | 'lookingUp'>('idle');
+  const [addressMissed, setAddressMissed] = useState(false);
+  // the typed address the map couldn't find, and whether the donor chose to keep it anyway
+  const [unfound, setUnfound] = useState<string | null>(null);
+  const [keepUnfound, setKeepUnfound] = useState<string | null>(null);
+  // true when the pin came from looking up the typed address (not from the phone's location)
+  const [pinFromAddress, setPinFromAddress] = useState(false);
+  const [checking, setChecking] = useState(false);
   const [agreed, setAgreed] = useState(!!profile?.conduct_accepted_at);
   const communityDay = routeWeekday(community);
 
@@ -58,27 +67,26 @@ export default function ProfileSetup() {
 
   async function pinMyLocation() {
     setError(null);
-    setLocating(true);
+    setAddressMissed(false);
+    setLocating('locating');
     try {
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== 'granted') {
-        setError(t('profile.locationDenied'));
+      const pos = await locateMe();
+      if (!inServiceArea(pos)) {
+        setError(t('profile.outsideArea'));
         return;
       }
-      const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-      setCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
-      if (!address) {
-        const [place] = await Location.reverseGeocodeAsync(pos.coords).catch(() => []);
-        if (place) {
-          setAddress([place.street, place.streetNumber].filter(Boolean).join(' '));
-          const match = COMMUNITIES.find((c) => [place.city, place.district, place.subregion].includes(c));
-          if (match) setCommunity(match);
-        }
-      }
+      setCoords(pos); // pin right away; the street name can follow
+      setPinFromAddress(false);
+      setUnfound(null);
+      setLocating('lookingUp');
+      const found = await addressFor(pos);
+      if (found.street) setAddress((cur) => cur.trim() || found.street!);
+      else if (!address.trim()) setAddressMissed(true);
+      if (found.community) setCommunity(found.community);
     } catch (e) {
-      setError((e as Error).message);
+      setError(e instanceof LocationDeniedError ? t('profile.locationDenied') : t('profile.locationFailed'));
     } finally {
-      setLocating(false);
+      setLocating('idle');
     }
   }
 
@@ -86,8 +94,34 @@ export default function ProfileSetup() {
     setError(null);
     if (!fullName.trim()) return setError(t('profile.required'));
     if (email.trim() && !/^\S+@\S+\.\S+$/.test(email.trim())) return setError(t('signIn.invalidEmail'));
-    if (role === 'donor' && !address.trim()) return setError(t('profile.addressRequired'));
+    // a pinned location is enough on its own; a typed street just helps the driver find the gate
+    if (role === 'donor' && !address.trim() && !coords) return setError(t('profile.addressRequired'));
+    // donors need to recognize the car that stops at their door
+    if (role === 'driver' && (!make.trim() || !model.trim() || !color.trim() || !plate.trim())) {
+      return setError(t('profile.vehicleRequired'));
+    }
     if (!agreed) return setError(t('profile.conductRequired'));
+
+    // A typed address with no pin is checked against the map, so a made-up street can't be
+    // put on a driver's route. Found: it becomes the pin. Not found: the donor fixes it, pins
+    // their location, or knowingly keeps it (the coordinator sees it as not on the map).
+    let pos = coords;
+    const typed = address.trim();
+    if (role === 'donor' && typed && !pos && keepUnfound !== typed) {
+      setChecking(true);
+      const check = await checkAddress(typed, community);
+      setChecking(false);
+      if (check.status === 'notFound') {
+        setUnfound(typed);
+        return;
+      }
+      if (check.status === 'found') {
+        pos = check.pos;
+        setCoords(pos);
+        setPinFromAddress(true);
+      }
+    }
+    setUnfound(null);
     try {
       const saved = await saveProfile({
         role,
@@ -97,8 +131,8 @@ export default function ProfileSetup() {
         locale: profile?.locale ?? currentLocale(),
         community,
         address: address.trim() || null,
-        lat: coords?.lat ?? null,
-        lng: coords?.lng ?? null,
+        lat: pos?.lat ?? null,
+        lng: pos?.lng ?? null,
         vehicle_make: make.trim() || null,
         vehicle_model: model.trim() || null,
         vehicle_color: color.trim() || null,
@@ -112,7 +146,7 @@ export default function ProfileSetup() {
       if (editing && !roleChanged && router.canGoBack()) router.back();
       else router.replace(homeHref(saved.role));
     } catch (e) {
-      setError((e as Error).message);
+      setError(friendlyError(e, t).message);
     }
   }
 
@@ -188,14 +222,37 @@ export default function ProfileSetup() {
               <Field
                 label={t('profile.address')}
                 value={address}
-                onChangeText={setAddress}
+                onChangeText={(v) => {
+                  setAddress(v);
+                  setUnfound(null);
+                  // a pin worked out from the old text no longer applies
+                  if (pinFromAddress) {
+                    setCoords(null);
+                    setPinFromAddress(false);
+                  }
+                }}
                 placeholder={t('profile.addressPlaceholder')}
                 hint={t('profile.addressHint')}
               />
-              <Pressable onPress={pinMyLocation} style={styles.locate} accessibilityRole="button">
-                <Icon name={coords ? 'check-circle' : 'my-location'} color={colors.primary} />
+              <Pressable
+                onPress={pinMyLocation}
+                disabled={locating !== 'idle'}
+                style={styles.locate}
+                accessibilityRole="button"
+              >
+                {locating !== 'idle' ? (
+                  <ActivityIndicator color={colors.primary} />
+                ) : (
+                  <Icon name={coords ? 'check-circle' : 'my-location'} color={colors.primary} />
+                )}
                 <Text variant="label" style={{ color: colors.primary, flex: 1 }}>
-                  {locating ? t('common.loading') : coords ? t('profile.locationSet') : t('profile.useLocation')}
+                  {locating === 'locating'
+                    ? t('profile.locating')
+                    : locating === 'lookingUp'
+                      ? t('profile.findingAddress')
+                      : coords
+                        ? t('profile.locationSet')
+                        : t('profile.useLocation')}
                 </Text>
                 {coords ? (
                   <Text variant="bodySmall">
@@ -205,12 +262,35 @@ export default function ProfileSetup() {
               </Pressable>
             </>
           ) : null}
+          {role === 'donor' && addressMissed ? <Text variant="bodySmall">{t('profile.addressNotFound')}</Text> : null}
+          {role === 'donor' && unfound ? (
+            <Card tone="high" style={{ gap: space.sm }}>
+              <Row gap={space.sm} style={{ alignItems: 'flex-start' }}>
+                <Icon name="wrong-location" color={colors.error} />
+                <Text style={{ flex: 1 }}>{t('profile.addressUnfound', { address: unfound, community })}</Text>
+              </Row>
+              <Text
+                variant="label"
+                style={{ color: colors.primary, textDecorationLine: 'underline' }}
+                accessibilityRole="link"
+                onPress={() => {
+                  setKeepUnfound(unfound);
+                  setUnfound(null);
+                }}
+              >
+                {t('profile.keepAddress')}
+              </Text>
+            </Card>
+          ) : null}
+          {role === 'donor' && keepUnfound && keepUnfound === address.trim() && !coords ? (
+            <Text variant="bodySmall">{t('profile.keptAddress')}</Text>
+          ) : null}
         </Card>
 
         {role === 'driver' ? (
           <Card tone="low">
             <Row gap={space.sm}>
-              <Icon name="local-shipping" />
+              <Icon name="directions-car" />
               <Text variant="title">{t('profile.vehicle')}</Text>
             </Row>
             <Row>
@@ -279,9 +359,9 @@ export default function ProfileSetup() {
         ) : null}
 
         <ErrorText message={error} />
-        <Button label={t('profile.saveProfile')} icon="check-circle" onPress={save} />
+        <Button label={checking ? t('profile.checkingAddress') : t('profile.saveProfile')} icon="check-circle" onPress={save} />
         <Text variant="bodySmall" style={{ textAlign: 'center' }}>
-          {t('profile.privacy')}
+          {role === 'driver' ? t('profile.privacyDriver') : t('profile.privacy')}
         </Text>
       </Screen>
     </KeyboardAvoidingView>

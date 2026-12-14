@@ -28,7 +28,7 @@ export default function DonorHome() {
 
   return (
     <View style={{ flex: 1 }}>
-      <BrandBar />
+      <BrandBar title={t('dashboard.donor')} icon="inventory-2" />
       <DemoBanner />
       <Screen>
         <View style={{ gap: space.sm }}>
@@ -53,7 +53,7 @@ export default function DonorHome() {
             label={t('donorHome.requestPickup')}
             icon="arrow-forward"
             onPress={() => router.push('/request/materials')}
-            style={{ alignSelf: 'flex-start' }}
+            style={{ alignSelf: 'stretch' }}
           />
         </Card>
 

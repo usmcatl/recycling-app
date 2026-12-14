@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { setLanguage } from '@/i18n';
 import { api } from '@/lib/api';
+import { setSchedule } from '@/lib/schedule';
 import type { Profile, ProfileInput } from '@/lib/types';
 
 type Session = {
@@ -42,10 +43,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let alive = true;
     (async () => {
+      // collection days are set by the coordinator; the built-in days stand in if this fails
+      const schedule = api.schedule().then(setSchedule).catch(() => {});
       const id = await api.currentUserId();
       if (!alive) return;
       setUserId(id);
-      await loadProfile(id);
+      await Promise.all([loadProfile(id), schedule]);
       if (alive) setReady(true);
     })();
     const off = api.onAuthChange(async (id) => {

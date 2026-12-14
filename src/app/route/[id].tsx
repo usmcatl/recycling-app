@@ -4,13 +4,14 @@ import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { confirmAction } from '@/components/confirm';
 import { Map, type MapPin } from '@/components/Map';
-import { RequestCard } from '@/components/requests';
+import { RequestCard, useDateLabel } from '@/components/requests';
 import { RouteCard } from '@/components/RouteCard';
-import { Button, Card, ErrorText, Header, Loading, Screen, Text } from '@/components/ui';
+import { Button, Card, ErrorText, Header, Icon, Loading, Screen, Text } from '@/components/ui';
 import { api } from '@/lib/api';
+import { friendlyError } from '@/lib/errors';
 import { RECYCLING_CENTER } from '@/lib/constants';
-import { openDirections, orderStops } from '@/lib/format';
-import { isPastCutoff, todayIso } from '@/lib/schedule';
+import { openDirections, orderStops, weekdayName } from '@/lib/format';
+import { isPastCutoff, routeWeekday, todayIso } from '@/lib/schedule';
 import { useData } from '@/lib/use-data';
 import { useSession } from '@/providers/session';
 import { colors, radius, space } from '@/theme';
@@ -18,12 +19,14 @@ import { colors, radius, space } from '@/theme';
 export default function RouteDetail() {
   const { t } = useTranslation();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { userId } = useSession();
+  const { userId, profile } = useSession();
   const { data, reload } = useData(async () => {
     const [route, stops] = await Promise.all([api.getRoute(id), api.listRouteStops(id)]);
     return { route, stops };
   }, [id]);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const dateLabel = useDateLabel();
 
   useEffect(() => api.subscribeRoutes(() => reload()), [reload]);
 
@@ -43,17 +46,44 @@ export default function RouteDetail() {
   const mine = route.driver_id === userId;
   const stops = orderStops(data.stops, RECYCLING_CENTER.location);
   const pending = stops.filter((s) => s.status === 'en_route');
-  // demo mode lets testers start early so they can try the driver steps
-  const canStart = mine && route.status === 'claimed' && (api.mode === 'demo' || route.route_date <= todayIso());
+  // the demo and coordinators may start early, to try the driver steps while testing
+  const early = api.mode === 'demo' || !!profile?.is_coordinator;
+  const canStart = mine && route.status === 'claimed' && (early || route.route_date <= todayIso());
 
   async function run(fn: () => Promise<void>) {
     setError(null);
+    setNotice(null);
     try {
       await fn();
       await reload();
     } catch (e) {
-      setError((e as Error).message);
+      setError(friendlyError(e, t).message);
     }
+  }
+
+  const vars = { community: route.community, date: dateLabel(route.route_date), day: weekdayName(routeWeekday(route.community) ?? 0) };
+
+  function claim(everyWeek: boolean) {
+    confirmAction({
+      title: t(everyWeek ? 'routes.confirmWeekly' : 'routes.confirmDay', vars),
+      yes: t('routes.confirmYes'),
+      no: t('common.back'),
+      onYes: () =>
+        run(async () => {
+          await api.claimRoute(route!.id, everyWeek);
+          setNotice(t(everyWeek ? 'routes.claimedWeekly' : 'routes.claimedDay', vars));
+        }),
+    });
+  }
+
+  function start() {
+    confirmAction({
+      title: t('route.startConfirm', { count: stops.length, community: route!.community }),
+      message: t('route.startConfirmBody'),
+      yes: t('route.start'),
+      no: t('common.back'),
+      onYes: () => run(() => api.startRoute(route!.id)),
+    });
   }
 
   const pins: MapPin[] = [
@@ -74,11 +104,17 @@ export default function RouteDetail() {
       <Screen>
         <RouteCard route={route} />
         <ErrorText message={error} />
+        {notice ? (
+          <Card tone="secondary" style={{ flexDirection: 'row' }}>
+            <Icon name="check-circle" />
+            <Text style={{ flex: 1 }}>{notice}</Text>
+          </Card>
+        ) : null}
 
         {route.status === 'open' ? (
           <View style={{ gap: space.sm }}>
-            <Button label={t('routes.takeDay')} onPress={() => run(() => api.claimRoute(route.id, false))} />
-            <Button variant="secondary" icon="repeat" label={t('routes.everyWeek')} onPress={() => run(() => api.claimRoute(route.id, true))} />
+            <Button label={t('routes.takeDay')} onPress={() => claim(false)} />
+            <Button variant="secondary" icon="repeat" label={t('routes.everyWeek')} onPress={() => claim(true)} />
           </View>
         ) : null}
 
@@ -90,10 +126,10 @@ export default function RouteDetail() {
 
         {mine && route.status === 'claimed' ? (
           <View style={{ gap: space.sm }}>
-            <Button label={t('route.start')} icon="local-shipping" disabled={!canStart} onPress={() => run(() => api.startRoute(route.id))} />
+            <Button label={t('route.start')} icon="directions-car" disabled={!canStart} onPress={start} />
             {!canStart || route.route_date > todayIso() ? (
               <Text variant="bodySmall" style={{ textAlign: 'center' }}>
-                {api.mode === 'demo' ? t('demo.startAnyDay') : t('route.startHint')}
+                {early ? t('demo.startAnyDay') : t('route.startHint')}
               </Text>
             ) : null}
             <Button
