@@ -121,7 +121,8 @@ otherwise it runs in demo mode.
 The live project is `recycling-app` (ref `nbpuokgacmcznralglks`). To set up a fresh one:
 
 1. Create a project at [supabase.com](https://supabase.com).
-2. In the SQL editor, run [`supabase/migrations/0001_init.sql`](supabase/migrations/0001_init.sql).
+2. In the SQL editor, run [`supabase/migrations/0001_init.sql`](supabase/migrations/0001_init.sql),
+   then [`0002_full_service.sql`](supabase/migrations/0002_full_service.sql).
    It creates the tables, row-level security, the route/stop/feedback functions, the private
    `pickup-photos` storage bucket, the leaderboard, and the realtime publication.
    `npm run test:db` runs the schema against an in-memory Postgres and checks the rules

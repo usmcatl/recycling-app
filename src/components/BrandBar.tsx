@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { Image, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, fonts, space } from '@/theme';
+import { InboxBell } from './InboxBell';
 import { Icon, Text, type IconName } from './ui';
 
 /**
@@ -21,6 +22,7 @@ export function BrandBar({ title, icon }: { title?: string; icon?: IconName }) {
           accessibilityIgnoresInvertColors
         />
         <Text style={styles.name}>{t('common.appName')}</Text>
+        <InboxBell />
       </View>
       {title ? (
         <View style={styles.titleRow}>
@@ -43,6 +45,6 @@ const styles = StyleSheet.create({
   },
   top: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   mark: { width: 44, height: 36 },
-  name: { fontFamily: fonts.headline, fontSize: 20, color: colors.primary, flexShrink: 1 },
+  name: { fontFamily: fonts.headline, fontSize: 20, color: colors.primary, flex: 1 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
 });

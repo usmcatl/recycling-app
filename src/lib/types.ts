@@ -43,6 +43,8 @@ export type Profile = {
   conduct_accepted_at: string | null;
   /** program coordinator: sees every pickup, donor, driver and feedback (set by the database) */
   is_coordinator: boolean;
+  /** set by a coordinator: the person can sign in but not ask for pickups or take routes */
+  paused_at?: string | null;
   created_at?: string;
   notify_push: boolean;
   notify_whatsapp: boolean;
@@ -178,3 +180,40 @@ export type CommunityStats = {
 };
 
 export type LatLng = { lat: number; lng: number };
+
+/** Which weekday a community is collected (0 = Sunday); inactive communities take no requests. */
+export type ScheduleDay = { community: string; weekday: number; active: boolean };
+
+/** What a donor may change on a request before the cutoff. */
+export type RequestEdit = Pick<
+  RequestDraft,
+  'materials' | 'other_material' | 'bag_count' | 'route_date' | 'pickup_mode' | 'instructions'
+>;
+
+export type NotificationKind =
+  | 'driver_assigned'
+  | 'driver_dropped'
+  | 'route_started'
+  | 'collected'
+  | 'not_collected'
+  | 'cancelled_by_coordinator'
+  | 'new_stop'
+  | 'stop_changed'
+  | 'stop_cancelled'
+  | 'route_assigned'
+  | 'route_unassigned'
+  | 'problem_feedback'
+  | 'account_paused'
+  | 'account_resumed';
+
+/** One note in a person's inbox. */
+export type AppNotification = {
+  id: string;
+  kind: NotificationKind;
+  request_id: string | null;
+  route_id: string | null;
+  /** what the note is about: RC number, route date, community, the other person's name, a reason */
+  data: { case?: string; date?: string; community?: string; name?: string | null; note?: string };
+  created_at: string;
+  read_at: string | null;
+};

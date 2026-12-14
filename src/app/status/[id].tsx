@@ -1,4 +1,4 @@
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert, Platform, View } from 'react-native';
@@ -8,8 +8,8 @@ import { StatusChip, StatusTracker, useDateLabel, useMaterialsLabel } from '@/co
 import { StopPhoto } from '@/components/StopPhoto';
 import { Avatar, Button, ButtonRow, Card, Chip, Header, Icon, IconTile, Loading, Row, Screen, Text } from '@/components/ui';
 import { api } from '@/lib/api';
-import { callNumber, formatKg, formatPlate, openWhatsApp } from '@/lib/format';
-import { isPastCutoff } from '@/lib/schedule';
+import { callNumber, formatDateTime, formatKg, formatPlate, openWhatsApp } from '@/lib/format';
+import { cutoffFor, isPastCutoff } from '@/lib/schedule';
 import type { LatLng, PickupRequest } from '@/lib/types';
 import { useData } from '@/lib/use-data';
 import { colors, radius, space } from '@/theme';
@@ -81,7 +81,7 @@ export default function RequestStatusScreen() {
           {r.status !== 'cancelled' && r.status !== 'no_show' ? <StatusTracker status={r.status} /> : null}
           {r.status_note ? (
             <Text variant="bodySmall">
-              {t('requestStatus.note')}: {r.status_note}
+              {t(r.status === 'cancelled' ? 'requestStatus.cancelNote' : 'requestStatus.note')}: {r.status_note}
             </Text>
           ) : null}
         </Card>
@@ -216,6 +216,15 @@ export default function RequestStatusScreen() {
               }}
             />
           </Card>
+        ) : null}
+
+        {cancellable && !late ? (
+          <View style={{ gap: space.sm }}>
+            <Button variant="secondary" icon="edit" label={t('edit.open')} onPress={() => router.push(`/edit/${r.id}`)} />
+            <Text variant="bodySmall" style={{ textAlign: 'center' }}>
+              {t('edit.until', { time: formatDateTime(cutoffFor(r.route_date)) })}
+            </Text>
+          </View>
         ) : null}
 
         {cancellable ? (

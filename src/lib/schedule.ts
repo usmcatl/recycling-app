@@ -1,13 +1,40 @@
+import { useSyncExternalStore } from 'react';
 import { COMMUNITIES, CUTOFF_HOUR, ROUTE_SCHEDULE, URGENT_HOUR, type Community } from './constants';
 import { lakesideNow, toIsoDate } from './format';
+import type { ScheduleDay } from './types';
 
 export function isCommunity(name: string | null | undefined): name is Community {
   return !!name && (COMMUNITIES as readonly string[]).includes(name);
 }
 
+/**
+ * Collection weekday per community. Starts from the built-in days and is replaced by the
+ * coordinator's schedule as soon as the app has loaded it (see SessionProvider).
+ */
+let weekdays: Record<string, number> = { ...ROUTE_SCHEDULE };
+const listeners = new Set<() => void>();
+
+/** Use the coordinator's schedule; communities switched off have no route day. */
+export function setSchedule(rows: ScheduleDay[]) {
+  weekdays = Object.fromEntries(rows.filter((r) => r.active).map((r) => [r.community, r.weekday]));
+  listeners.forEach((cb) => cb());
+}
+
+/** Re-render when the schedule changes. */
+export function useSchedule() {
+  return useSyncExternalStore(
+    (cb) => {
+      listeners.add(cb);
+      return () => listeners.delete(cb);
+    },
+    () => weekdays,
+    () => weekdays,
+  );
+}
+
 /** Weekday (0 = Sunday) a community's route runs on, or null if it has no route. */
 export function routeWeekday(community: string | null | undefined): number | null {
-  return isCommunity(community) ? ROUTE_SCHEDULE[community] : null;
+  return community && community in weekdays ? weekdays[community] : null;
 }
 
 function parseDate(iso: string) {
@@ -71,7 +98,7 @@ export function upcomingRouteDays(days = 14, now = lakesideNow()) {
   const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   for (let i = 0; i <= days; i++) {
     const iso = toIsoDate(d);
-    for (const c of COMMUNITIES) if (ROUTE_SCHEDULE[c] === d.getDay()) out.push({ community: c, route_date: iso });
+    for (const c of COMMUNITIES) if (weekdays[c] === d.getDay()) out.push({ community: c, route_date: iso });
     d.setDate(d.getDate() + 1);
   }
   return out;

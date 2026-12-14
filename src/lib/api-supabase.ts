@@ -4,7 +4,7 @@ import { AppState } from 'react-native';
 import type { Api } from './api';
 import { KG_PER_BAG } from './constants';
 import { lakesideNow, toIsoDate } from './format';
-import type { PickupRequest, Profile, Rating, Reputation, Route } from './types';
+import type { AppNotification, PickupRequest, Profile, Rating, Reputation, Route, ScheduleDay } from './types';
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -128,6 +128,37 @@ export const supabaseApi: Api = {
     return unwrap(await db().from('profiles').upsert(row).select('*').single()) as Profile;
   },
 
+  async deleteMyAccount() {
+    unwrap(await db().rpc('delete_my_account'));
+    await db().auth.signOut({ scope: 'local' });
+  },
+
+  async schedule() {
+    return unwrap(await db().from('route_schedule').select('community, weekday, active')) as ScheduleDay[];
+  },
+
+  async listNotifications() {
+    const rows = unwrap(
+      await db()
+        .from('notifications')
+        .select('id, kind, request_id, route_id, data, created_at, read_at')
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: false })
+        .limit(100),
+    ) as (Omit<AppNotification, 'id'> & { id: number })[];
+    return rows.map((r) => ({ ...r, id: String(r.id) }));
+  },
+
+  async unreadNotifications() {
+    const { count, error } = await db().from('notifications').select('id', { count: 'exact', head: true }).is('read_at', null);
+    if (error) throw new Error(error.message);
+    return count ?? 0;
+  },
+
+  async markNotificationsRead() {
+    unwrap(await db().rpc('mark_notifications_read'));
+  },
+
   async createRequest(d) {
     const created = unwrap(
       await db().rpc('create_request', {
@@ -172,6 +203,22 @@ export const supabaseApi: Api = {
 
   async cancelRequest(id) {
     unwrap(await db().rpc('cancel_request', { request_id: id }));
+  },
+
+  async updateRequest(id, e) {
+    unwrap(
+      await db().rpc('update_request', {
+        p_request: id,
+        p_materials: e.materials,
+        p_other_material: e.other_material,
+        p_bag_count: e.bag_count,
+        p_route_date: e.route_date,
+        p_mode: e.pickup_mode,
+        p_instructions: e.instructions,
+        p_estimated_kg: e.bag_count * KG_PER_BAG,
+      }),
+    );
+    return (await supabaseApi.getRequest(id))!;
   },
 
   async getRequest(id) {
@@ -370,6 +417,26 @@ export const supabaseApi: Api = {
       ratee_name: ratee?.full_name ?? '',
       ratee_role: request?.driver_id === x.ratee_id ? ('driver' as const) : ('donor' as const),
     }));
+  },
+
+  async adminAssignRoute(routeId, driverId) {
+    unwrap(await db().rpc('admin_assign_route', { p_route: routeId, p_driver: driverId }));
+  },
+
+  async adminCancelRequest(requestId, note) {
+    unwrap(await db().rpc('admin_cancel_request', { p_request: requestId, p_note: note }));
+  },
+
+  async adminSetPaused(userId, paused) {
+    unwrap(await db().rpc('admin_set_paused', { p_user: userId, p_paused: paused }));
+  },
+
+  async adminRemoveUser(userId) {
+    unwrap(await db().rpc('admin_remove_user', { p_user: userId }));
+  },
+
+  async adminSetRouteDay(community, weekday, active) {
+    unwrap(await db().rpc('admin_set_route_day', { p_community: community, p_weekday: weekday, p_active: active }));
   },
 
   async communityStats() {

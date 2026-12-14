@@ -4,6 +4,25 @@ Each version's Android app stays downloadable from
 [Releases](https://github.com/usmcatl/recycling-app/releases). Issue numbers like 1.2-03 refer
 to the review tracker for that version.
 
+## 1.4.0 — coordinator tools, editing and the inbox
+
+**New**
+- Donors can edit a request (materials, bags, day, pickup instructions) until 8 PM the evening
+  before pickup; the driver is told about the change (1.2-21).
+- Inbox: a bell on every screen shows updates about your pickups and routes, such as a driver
+  taking your route, the driver being on the way, a pickup collected or not collected, and a
+  new or changed stop for drivers. Email delivery of these comes later.
+- Coordinators can now act, not only look: assign or change a route's driver, cancel a pickup
+  with a reason the donor sees, pause or remove an account, and set each community's
+  collection day (or turn a community off) from the app.
+- Coordinators get an inbox note when feedback reports a problem (1.2-24).
+- Privacy and terms page, linked from Home and Account.
+- "Delete my account" in Account removes a person's profile, requests and history.
+
+**Under the hood**
+- Database migration `0002_full_service.sql` (notifications, paused accounts, coordinator
+  actions, request editing). Collection days are read from the database when the app starts.
+
 ## 1.3.1
 - A typed pickup address is checked against the map when a donor saves their profile. If the
   street isn't found in their community, they're asked to fix it or pin their location; they
