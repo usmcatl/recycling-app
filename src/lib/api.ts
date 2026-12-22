@@ -1,7 +1,9 @@
 import { demoApi } from './api-demo';
 import { isSupabaseConfigured, supabaseApi } from './api-supabase';
 import type {
+  AppNotification,
   CommunityStats,
+  FeedbackEntry,
   LatLng,
   LeaderboardRow,
   PickupRequest,
@@ -9,8 +11,10 @@ import type {
   ProfileInput,
   Rating,
   RequestDraft,
+  RequestEdit,
   Reputation,
   Route,
+  ScheduleDay,
 } from './types';
 
 /**
@@ -32,13 +36,27 @@ export interface Api {
   // profile
   getMyProfile(): Promise<Profile | null>;
   saveProfile(input: ProfileInput): Promise<Profile>;
+  /** Erase the current user's sign-in, profile, requests and feedback, then sign out. */
+  deleteMyAccount(): Promise<void>;
+
+  /** Which weekday each community is collected. Readable without signing in. */
+  schedule(): Promise<ScheduleDay[]>;
+
+  // inbox
+  listNotifications(): Promise<AppNotification[]>;
+  unreadNotifications(): Promise<number>;
+  markNotificationsRead(): Promise<void>;
 
   // donor
   createRequest(draft: RequestDraft): Promise<PickupRequest>;
   /** Most bags/boxes one stop may have on a community's route that day (set by its driver). */
   bagLimit(community: string, routeDate: string): Promise<number>;
+  /** A community's route dates, from today on, whose route has already started or finished. */
+  closedRouteDates(community: string): Promise<string[]>;
   listMyRequests(): Promise<PickupRequest[]>;
   cancelRequest(id: string): Promise<void>;
+  /** Change a request that hasn't reached its cutoff (and has not been started). */
+  updateRequest(id: string, edit: RequestEdit): Promise<PickupRequest>;
 
   // shared
   getRequest(id: string): Promise<PickupRequest | null>;
@@ -85,6 +103,24 @@ export interface Api {
   // impact
   leaderboard(period: 'month' | 'all'): Promise<LeaderboardRow[]>;
   communityStats(): Promise<CommunityStats>;
+
+  // coordinator (needs profiles.is_coordinator; the database refuses everyone else)
+  /** Every pickup request, newest first. */
+  adminPickups(): Promise<PickupRequest[]>;
+  /** Everyone who has signed up, by name. */
+  adminPeople(): Promise<Profile[]>;
+  /** All feedback, newest first. */
+  adminFeedback(): Promise<FeedbackEntry[]>;
+  /** Give a route that hasn't started to a driver; null puts it back up for grabs. */
+  adminAssignRoute(routeId: string, driverId: string | null): Promise<void>;
+  /** Cancel a pickup that hasn't been collected; the donor sees the reason. */
+  adminCancelRequest(requestId: string, note: string): Promise<void>;
+  /** Pause or resume an account. Pausing a driver hands back their routes that haven't started. */
+  adminSetPaused(userId: string, paused: boolean): Promise<void>;
+  /** Erase a person's sign-in, profile, requests and feedback. */
+  adminRemoveUser(userId: string): Promise<void>;
+  /** Change a community's collection weekday, or switch its collection off. */
+  adminSetRouteDay(community: string, weekday: number, active: boolean): Promise<void>;
 
   /** Demo mode only: finish a donor's pickup with a sample driver so testers can reach feedback. */
   demoCompletePickup?(requestId: string): Promise<void>;

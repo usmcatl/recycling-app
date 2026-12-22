@@ -4,7 +4,8 @@ import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { restoreLanguage } from '@/i18n';
 import { SessionProvider, useSession } from '@/providers/session';
@@ -32,13 +33,40 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
-      <SessionProvider>
-        <StatusBar style="dark" />
-        <Navigator />
-      </SessionProvider>
+      <PhoneFrame>
+        <SessionProvider>
+          <StatusBar style="dark" />
+          <Navigator />
+        </SessionProvider>
+      </PhoneFrame>
     </SafeAreaProvider>
   );
 }
+
+/**
+ * On the web, show the app at a phone-like width centered on a full background, so it looks the
+ * same in every browser and window size. On phones it fills the screen as usual.
+ */
+function PhoneFrame({ children }: { children: ReactNode }) {
+  if (Platform.OS !== 'web') return <>{children}</>;
+  return (
+    <View style={frame.backdrop}>
+      <View style={frame.phone}>{children}</View>
+    </View>
+  );
+}
+
+const frame = StyleSheet.create({
+  backdrop: { flex: 1, alignItems: 'center', backgroundColor: '#dfe7e2' },
+  phone: {
+    flex: 1,
+    width: '100%',
+    maxWidth: 430,
+    overflow: 'hidden',
+    backgroundColor: colors.surface,
+    boxShadow: '0 0 32px rgba(0, 0, 0, 0.12)',
+  },
+});
 
 function Navigator() {
   const { ready } = useSession();
