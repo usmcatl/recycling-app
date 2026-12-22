@@ -1,8 +1,8 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Button, Card, Header, Icon, IconTile, Row, Screen, Text } from '@/components/ui';
-import { MATERIALS } from '@/lib/constants';
+import { MATERIALS, RECYCLING_CENTER } from '@/lib/constants';
 import type { MaterialId } from '@/lib/types';
 import { useRequestDraft } from '@/providers/request-draft';
 import { colors, fonts, radius, space } from '@/theme';
@@ -38,6 +38,12 @@ export default function SelectMaterials() {
       >
         <Text variant="eyebrow">{t('materialsStep.eyebrow')}</Text>
         <Text variant="display">{t('materialsStep.headline')}</Text>
+        <Button
+          variant="tertiary"
+          icon="open-in-new"
+          label={t('materialsStep.acceptedLink')}
+          onPress={() => Linking.openURL(RECYCLING_CENTER.acceptedItemsUrl)}
+        />
         {restarted ? (
           <Card tone="high" style={{ flexDirection: 'row' }}>
             <Icon name="info-outline" />

@@ -17,7 +17,7 @@ The app runs on a real Supabase database (see [Connecting Supabase](#connecting-
 ## How it works
 
 Pickups run on **community route days**, like Ridwell: each community is collected on one
-weekday (Ajijic on Tuesdays, Chapala on Thursdays, …). Donors sign up for an upcoming route day
+weekday (Chapala on Mondays, Ajijic on Fridays, …). Donors sign up for an upcoming route day
 until **8:00 PM the night before**, when sign-up closes so the driver can plan; a donor who misses it
 is told so and their pickup goes on next week's route. A driver takes the whole route, either for one
 day or **every week**, the way Olio volunteers hold collection slots. From 6 PM the night before,
@@ -60,8 +60,15 @@ Stop lifecycle: `open → claimed → en_route → picked_up → deposited`
 `open → claimed → in_progress → completed`.
 
 The route-day schedule, cutoff hour, default bag limit and wait time live in `src/lib/constants.ts`
-(the schedule is mirrored in the `route_schedule` table). **The days are placeholders until the
-recycling center confirms when it receives deliveries.**
+(the schedule is mirrored in the `route_schedule` table, which is what the app reads).
+
+Collection days, as set by the program coordinator in December 2026: Chapala on Monday, Riberas
+del Pilar on Tuesday, San Antonio Tlayacapan and Chula Vista on Wednesday, La Floresta on
+Thursday, Ajijic on Friday and West Ajijic on Saturday. El Chante, Jocotepec, San Juan Cosalá
+and Vista del Lago are saved for later: they are listed but switched off, and a coordinator can
+turn them on from the app. The Ajijic Recycling Center (Carretera Jocotepec - Chapala 917A)
+accepts deliveries Monday to Saturday, 9 AM to 2 PM. Whether the 8 PM cutoff stays is still to
+be confirmed by the coordinator.
 
 ## Running it
 
@@ -122,7 +129,8 @@ The live project is `recycling-app` (ref `nbpuokgacmcznralglks`). To set up a fr
 
 1. Create a project at [supabase.com](https://supabase.com).
 2. In the SQL editor, run [`supabase/migrations/0001_init.sql`](supabase/migrations/0001_init.sql),
-   then [`0002_full_service.sql`](supabase/migrations/0002_full_service.sql).
+   then [`0002_full_service.sql`](supabase/migrations/0002_full_service.sql) and
+   [`0003_launch_schedule.sql`](supabase/migrations/0003_launch_schedule.sql).
    It creates the tables, row-level security, the route/stop/feedback functions, the private
    `pickup-photos` storage bucket, the leaderboard, and the realtime publication.
    `npm run test:db` runs the schema against an in-memory Postgres and checks the rules
@@ -175,8 +183,10 @@ tonal surfaces instead of divider lines, gradient primary buttons.
 
 ## Before launch
 
-- [ ] Set the recycling center's real address and coordinates: `RECYCLING_CENTER` in `src/lib/constants.ts`.
-- [ ] Set the support email: `SUPPORT_EMAIL` in `src/lib/constants.ts`.
+- [x] Set the recycling center's real address and coordinates: `RECYCLING_CENTER` in `src/lib/constants.ts`.
+- [x] Set the support email: `SUPPORT_EMAIL` in `src/lib/constants.ts`.
+- [ ] Add the program coordinator's sign-in email to the `coordinators` table (step 6 under Connecting Supabase).
+- [ ] Confirm the 8 PM sign-up cutoff with the coordinator.
 - [ ] Push / WhatsApp notifications: preferences are saved, but sending them needs a server-side
       job (e.g. a Supabase Edge Function + Expo Push / WhatsApp Business API).
 - [ ] Create a release signing key before publishing to the Play Store.

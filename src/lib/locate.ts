@@ -135,6 +135,14 @@ async function searchMap(query: string): Promise<LatLng | null> {
   return hit ? { lat: Number(hit.lat), lng: Number(hit.lon) } : null;
 }
 
+/** Communities the map knows under another name: West Ajijic is part of Ajijic on OpenStreetMap. */
+const MAP_PLACE: Record<string, string> = { 'West Ajijic': 'Ajijic' };
+
+/** True when the map's name for a place is how it lists the community the donor picked. */
+export function sameMapPlace(picked: string, found: string) {
+  return (MAP_PLACE[picked] ?? picked) === found;
+}
+
 /**
  * Checks a typed pickup address against OpenStreetMap, so a made-up street doesn't end up on
  * a driver's route. Tries the address as typed, then just the street (house numbers are
@@ -142,11 +150,12 @@ async function searchMap(query: string): Promise<LatLng | null> {
  */
 export async function checkAddress(address: string, community: string): Promise<AddressCheck> {
   const typed = address.trim();
+  const place = MAP_PLACE[community] ?? community;
   // "Calle Colón 12, int. 3" → "Calle Colón"
   const street = typed.split(',')[0].replace(/\s*(#|no\.?|núm\.?|num\.?)?\s*\d+[a-zA-Z]?\b.*$/i, '').trim();
   try {
     const pos = await withTimeout(
-      (async () => (await searchMap(`${typed}, ${community}`)) ?? (street && street !== typed ? searchMap(`${street}, ${community}`) : null))(),
+      (async () => (await searchMap(`${typed}, ${place}`)) ?? (street && street !== typed ? searchMap(`${street}, ${place}`) : null))(),
       ADDRESS_TIMEOUT_MS,
     );
     return pos ? { status: 'found', pos } : { status: 'notFound' };

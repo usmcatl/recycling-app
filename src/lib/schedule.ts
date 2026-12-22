@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { COMMUNITIES, CUTOFF_HOUR, ROUTE_SCHEDULE, URGENT_HOUR, type Community } from './constants';
+import { COMMUNITIES, CUTOFF_HOUR, DEFAULT_SCHEDULE, URGENT_HOUR, type Community } from './constants';
 import { lakesideNow, toIsoDate } from './format';
 import type { ScheduleDay } from './types';
 
@@ -7,16 +7,20 @@ export function isCommunity(name: string | null | undefined): name is Community 
   return !!name && (COMMUNITIES as readonly string[]).includes(name);
 }
 
+/** Communities switched off have no route day. */
+const activeDays = (rows: ScheduleDay[]): Record<string, number> =>
+  Object.fromEntries(rows.filter((r) => r.active).map((r) => [r.community, r.weekday]));
+
 /**
  * Collection weekday per community. Starts from the built-in days and is replaced by the
  * coordinator's schedule as soon as the app has loaded it (see SessionProvider).
  */
-let weekdays: Record<string, number> = { ...ROUTE_SCHEDULE };
+let weekdays = activeDays(DEFAULT_SCHEDULE);
 const listeners = new Set<() => void>();
 
-/** Use the coordinator's schedule; communities switched off have no route day. */
+/** Use the coordinator's schedule. */
 export function setSchedule(rows: ScheduleDay[]) {
-  weekdays = Object.fromEntries(rows.filter((r) => r.active).map((r) => [r.community, r.weekday]));
+  weekdays = activeDays(rows);
   listeners.forEach((cb) => cb());
 }
 

@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Api } from './api';
-import { DEFAULT_BAG_LIMIT, KG_PER_BAG, LAKESIDE_CENTER, NO_SHOW_WAIT_MINUTES, ROUTE_SCHEDULE } from './constants';
+import { DEFAULT_BAG_LIMIT, DEFAULT_SCHEDULE, KG_PER_BAG, LAKESIDE_CENTER, NO_SHOW_WAIT_MINUTES } from './constants';
 import { isPastCutoff, routeWeekday, setSchedule, todayIso, upcomingRouteDays } from './schedule';
 import { lakesideNow } from './format';
 import type {
@@ -22,7 +22,7 @@ import type {
  * Any email signs in and any 6-digit code is accepted.
  */
 
-const STORAGE_KEY = 'recycle-connect-demo-v5';
+const STORAGE_KEY = 'recycle-connect-demo-v6';
 
 type StoredRoute = Omit<Route, 'stop_count' | 'estimated_kg' | 'driver'>;
 
@@ -77,7 +77,7 @@ function seed(): State {
     ['demo-sarah', 'Sarah Jenkins', 'Riberas del Pilar', 20.2921, -103.2149],
     ['demo-rosa', 'Rosa Méndez', 'San Antonio Tlayacapan', 20.2938, -103.2289],
     ['demo-david', 'David Miller', 'Chapala', 20.2945, -103.1912],
-    ['demo-lupita', 'Lupita Hernández', 'San Juan Cosalá', 20.2817, -103.3255],
+    ['demo-lupita', 'Lupita Hernández', 'West Ajijic', 20.2953, -103.2871],
   ];
   const s: State = {
     userId: null,
@@ -89,7 +89,7 @@ function seed(): State {
     lateDrops: [],
     locations: {},
     nextCase: 1001,
-    schedule: Object.entries(ROUTE_SCHEDULE).map(([community, weekday]) => ({ community, weekday, active: true })),
+    schedule: DEFAULT_SCHEDULE.map((d) => ({ ...d })),
     notifications: [],
   };
   people.forEach(([id, full_name, community, lat, lng], i) => {
@@ -121,8 +121,8 @@ function seed(): State {
     conduct_accepted_at: now(),
   };
   s.locations['demo-driver-jose'] = { lat: LAKESIDE_CENTER.lat + 0.004, lng: LAKESIDE_CENTER.lng - 0.01 };
-  // José drives Jocotepec every week (leaves the nearer routes open for new drivers to try)
-  s.commitments['Jocotepec'] = 'demo-driver-jose';
+  // José drives West Ajijic every week (leaves the other routes open for new drivers to try)
+  s.commitments['West Ajijic'] = 'demo-driver-jose';
 
   const stop = (
     donorId: string,

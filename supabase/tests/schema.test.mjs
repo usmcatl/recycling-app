@@ -62,10 +62,17 @@ for (const [id, role, name] of [[A, 'donor', 'Ana López'], [B, 'donor', 'Beto R
   await db.query("insert into profiles (id, role, full_name, community, whatsapp) values ($1, $2, $3, 'Ajijic', '+52 376 000 0000')", [id, role, name]);
 }
 
-// next two Tuesdays (Ajijic = weekday 2) that are still before the cutoff
+// the launch schedule from 0003_launch_schedule.sql
+const { rows: days } = await db.query('select community, weekday, active from route_schedule');
+const dayOf = Object.fromEntries(days.map((r) => [r.community, r.active ? r.weekday : null]));
+ok(dayOf.Chapala === 1 && dayOf['Riberas del Pilar'] === 2 && dayOf['San Antonio Tlayacapan'] === 3 && dayOf['Chula Vista'] === 3 && dayOf['La Floresta'] === 4 && dayOf.Ajijic === 5 && dayOf['West Ajijic'] === 6, 'launch collection days are set, with West Ajijic added');
+ok(['El Chante', 'Jocotepec', 'San Juan Cosalá', 'Vista del Lago'].every((c) => c in dayOf && dayOf[c] === null), 'communities saved for later are listed but switched off');
+
+// next two Ajijic route days that are still before the cutoff
+const ajijicDay = dayOf.Ajijic;
 const { rows: [d] } = await db.query(`
   select min(x::date)::text as d1, (min(x::date) + 7)::text as d2 from generate_series(lakeside_today() + 2, lakeside_today() + 9, interval '1 day') x
-  where extract(dow from x) = 2`);
+  where extract(dow from x) = ${ajijicDay}`);
 const create = `select * from create_request($1::text[], null, $2, $3::date, $4::pickup_mode, null, 'Calle 1', 'Ajijic', 20.3, -103.26, $5)`;
 
 // --- donors sign up ---
@@ -273,12 +280,13 @@ await expectError(B, create, [['paper'], 1, d.d2, 'doorstep', 5], /paused/, 'a p
 await as(K, 'select * from admin_set_paused($1, false)', [B]);
 
 // collection days
-await expectError(A, "select * from admin_set_route_day('Ajijic', 3, true)", [], /Coordinators only/, 'only coordinators change collection days');
-await as(K, "select * from admin_set_route_day('Ajijic', 3, true)");
+const otherDay = (ajijicDay + 1) % 7;
+await expectError(A, `select * from admin_set_route_day('Ajijic', ${otherDay}, true)`, [], /Coordinators only/, 'only coordinators change collection days');
+await as(K, `select * from admin_set_route_day('Ajijic', ${otherDay}, true)`);
 await expectError(B, create, [['paper'], 1, d.d2, 'doorstep', 5], /Not a route day/, 'a changed collection day applies to new requests');
-await as(K, "select * from admin_set_route_day('Ajijic', 2, false)");
+await as(K, `select * from admin_set_route_day('Ajijic', ${ajijicDay}, false)`);
 await expectError(B, create, [['paper'], 1, d.d2, 'doorstep', 5], /No route serves/, 'a switched-off community takes no requests');
-await as(K, "select * from admin_set_route_day('Ajijic', 2, true)");
+await as(K, `select * from admin_set_route_day('Ajijic', ${ajijicDay}, true)`);
 
 // removal
 await expectError(A, 'select admin_remove_user($1)', [C], /Coordinators only/, 'only coordinators remove people');

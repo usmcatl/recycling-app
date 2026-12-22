@@ -178,6 +178,15 @@ export default function RouteDetail() {
 
         {mine && route.status === 'in_progress' ? (
           <Card tone="primary">
+            <Text variant="label" style={{ color: colors.onPrimary }}>
+              {RECYCLING_CENTER.name}
+            </Text>
+            <Text variant="bodySmall" style={{ color: colors.onPrimaryContainer }}>
+              {RECYCLING_CENTER.address}
+            </Text>
+            <Text variant="bodySmall" style={{ color: colors.onPrimaryContainer }}>
+              {t('route.centerHours')}
+            </Text>
             <Button variant="secondary" icon="directions" label={t('route.navigateCenter')} onPress={() => openDirections(RECYCLING_CENTER.location)} />
             <Button
               variant="secondary"

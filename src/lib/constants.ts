@@ -1,7 +1,7 @@
 import type { ComponentProps } from 'react';
 import type { MaterialIcons } from '@expo/vector-icons';
 import { colors } from '@/theme';
-import type { LatLng, MaterialId, RequestStatus } from './types';
+import type { LatLng, MaterialId, RequestStatus, ScheduleDay } from './types';
 
 type IconName = ComponentProps<typeof MaterialIcons>['name'];
 
@@ -9,13 +9,17 @@ type IconName = ComponentProps<typeof MaterialIcons>['name'];
 export const LAKESIDE_CENTER: LatLng = { lat: 20.2996, lng: -103.261 };
 
 /**
- * Drop-off point for drivers.
- * TODO: replace with the Ajijic Recycling Center's exact address and coordinates.
+ * Drop-off point for drivers, as given by the program coordinator (December 2026).
+ * The coordinates are the centre of the Google Maps plus code she sent (7PV2+RG Ajijic, Jalisco).
+ * Deliveries are accepted Monday to Saturday, 9 AM to 2 PM (worded in `route.centerHours`).
  */
 export const RECYCLING_CENTER = {
-  name: 'Ajijic Recycling Center',
-  address: 'Ajijic, Jalisco',
-  location: { lat: 20.2996, lng: -103.261 } as LatLng,
+  name: 'Ajijic Recycling Center | Centro de Acopio Reciclaje',
+  address: 'Carretera Jocotepec - Chapala 917A, 45920 Ajijic',
+  plusCode: '7PV2+RG Ajijic, Jalisco',
+  location: { lat: 20.29456, lng: -103.29869 } as LatLng,
+  /** The center's own page on what it accepts and how to sort it. */
+  acceptedItemsUrl: 'https://ajijicrecyclingcenter.org/recycling',
 };
 
 /** Communities along the north shore of Lake Chapala, in alphabetical order. */
@@ -30,6 +34,7 @@ export const COMMUNITIES = [
   'San Antonio Tlayacapan',
   'San Juan Cosalá',
   'Vista del Lago',
+  'West Ajijic',
 ] as const;
 
 /** Rough weight used to estimate a request before the driver weighs it. */
@@ -53,22 +58,35 @@ export const MATERIALS: {
 export type Community = (typeof COMMUNITIES)[number];
 
 /**
- * Which weekday each community's route runs (0 = Sunday … 6 = Saturday).
- * TODO: placeholder days. Set these to match when the Ajijic Recycling Center receives
- * deliveries. Communities can share a day; each community on a day is its own route.
+ * Which weekday each community's route runs (0 = Sunday … 6 = Saturday), as set by the program
+ * coordinator in December 2026. Communities can share a day; each community on a day is its
+ * own route. Coordinators can change a day in the app; the `route_schedule` table is what the
+ * app reads, and these days stand in until it has loaded.
  */
 export const ROUTE_SCHEDULE: Record<Community, number> = {
-  Ajijic: 2,
-  'La Floresta': 2,
+  Chapala: 1,
+  'Riberas del Pilar': 2,
   'San Antonio Tlayacapan': 3,
-  'Riberas del Pilar': 3,
-  Chapala: 4,
+  'Chula Vista': 3,
+  'La Floresta': 4,
+  Ajijic: 5,
+  'West Ajijic': 6,
+  // not served yet (see NOT_SERVED_YET); the day only matters once a coordinator turns them on
   'Vista del Lago': 4,
-  'Chula Vista': 4,
   'San Juan Cosalá': 5,
   'El Chante': 5,
   Jocotepec: 5,
 };
+
+/** Communities saved for later: listed, but with collection switched off until a coordinator turns it on. */
+export const NOT_SERVED_YET: readonly Community[] = ['El Chante', 'Jocotepec', 'San Juan Cosalá', 'Vista del Lago'];
+
+/** The built-in schedule, in the shape the `route_schedule` table has. */
+export const DEFAULT_SCHEDULE: ScheduleDay[] = COMMUNITIES.map((community) => ({
+  community,
+  weekday: ROUTE_SCHEDULE[community],
+  active: !NOT_SERVED_YET.includes(community),
+}));
 
 /** Changes to a route day lock at this hour (24h) the night before, so drivers can plan. */
 export const CUTOFF_HOUR = 20;
@@ -109,8 +127,7 @@ export function badgeFor(kg: number) {
 }
 
 /**
- * The Recycle Connect program coordinator's inbox, for Help's "Email us" button.
- * TODO: set once the coordinator address is created; until then Help shows no button, so
- * nobody's question goes to a mailbox that doesn't exist or belongs to someone else.
+ * The Recycle Connect program coordinator's inbox, for the "Email us" button in Help and the
+ * contact on the privacy page. Set to null to hide both.
  */
-export const SUPPORT_EMAIL: string | null = null;
+export const SUPPORT_EMAIL: string | null = 'recycleconnectmx@gmail.com';

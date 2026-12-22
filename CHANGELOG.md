@@ -4,6 +4,22 @@ Each version's Android app stays downloadable from
 [Releases](https://github.com/usmcatl/recycling-app/releases). Issue numbers like 1.2-03 refer
 to the review tracker for that version.
 
+## 1.4.1 — launch details from the program coordinator
+
+- Real collection days: Chapala on Monday, Riberas del Pilar on Tuesday, San Antonio Tlayacapan
+  and Chula Vista on Wednesday, La Floresta on Thursday, Ajijic on Friday.
+- West Ajijic is a new community, collected on Saturday.
+- El Chante, Jocotepec, San Juan Cosalá and Vista del Lago are saved for later. They are still
+  listed, with collection switched off until a coordinator turns it on.
+- The recycling center's real name, address and map location (Carretera Jocotepec - Chapala
+  917A, Ajijic). Drivers see the address and delivery hours (Monday to Saturday, 9 AM to 2 PM)
+  on a route in progress, and Help has a new question about where and when to deliver.
+- Help and the privacy page show the program's contact email, with an "Email us" button.
+- Help's "What items are recyclable?" and the first step of a pickup request link to the
+  center's own recycling page.
+- Levels are described as recognition only for now, instead of "rewards coming soon".
+- Database migration `0003_launch_schedule.sql` (the collection days above).
+
 ## 1.4.0 — coordinator tools, editing and the inbox
 
 **New**

@@ -9,7 +9,7 @@ import { api } from '@/lib/api';
 import { friendlyError } from '@/lib/errors';
 import { COMMUNITIES, DEFAULT_BAG_LIMIT } from '@/lib/constants';
 import { weekdayName } from '@/lib/format';
-import { addressFor, checkAddress, inServiceArea, locateMe, LocationDeniedError } from '@/lib/locate';
+import { addressFor, checkAddress, inServiceArea, locateMe, LocationDeniedError, sameMapPlace } from '@/lib/locate';
 import { routeWeekday } from '@/lib/schedule';
 import type { Role } from '@/lib/types';
 import { useSession } from '@/providers/session';
@@ -82,7 +82,9 @@ export default function ProfileSetup() {
       const found = await addressFor(pos);
       if (found.street) setAddress((cur) => cur.trim() || found.street!);
       else if (!address.trim()) setAddressMissed(true);
-      if (found.community) setCommunity(found.community);
+      // the map files West Ajijic under Ajijic, so a donor who picked West Ajijic keeps it
+      const mapped = found.community;
+      if (mapped) setCommunity((cur) => (sameMapPlace(cur, mapped) ? cur : mapped));
     } catch (e) {
       setError(e instanceof LocationDeniedError ? t('profile.locationDenied') : t('profile.locationFailed'));
     } finally {
