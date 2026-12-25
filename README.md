@@ -185,7 +185,7 @@ tonal surfaces instead of divider lines, gradient primary buttons.
 
 - [x] Set the recycling center's real address and coordinates: `RECYCLING_CENTER` in `src/lib/constants.ts`.
 - [x] Set the support email: `SUPPORT_EMAIL` in `src/lib/constants.ts`.
-- [ ] Add the program coordinator's sign-in email to the `coordinators` table (step 6 under Connecting Supabase).
+- [x] Add the program coordinator's sign-in email to the `coordinators` table (step 6 under Connecting Supabase).
 - [ ] Confirm the 8 PM sign-up cutoff with the coordinator.
 - [ ] Push / WhatsApp notifications: preferences are saved, but sending them needs a server-side
       job (e.g. a Supabase Edge Function + Expo Push / WhatsApp Business API).
