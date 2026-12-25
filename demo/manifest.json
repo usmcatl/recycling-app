@@ -1,0 +1,17 @@
+{
+  "name": "Recycle Connect Demo",
+  "short_name": "Recycle Connect Demo",
+  "start_url": "/recycling-app/demo/",
+  "scope": "/recycling-app/demo/",
+  "display": "standalone",
+  "background_color": "#f8faf8",
+  "theme_color": "#004e49",
+  "icons": [
+    {
+      "src": "/recycling-app/demo/app-icon.png",
+      "sizes": "1024x1024",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
